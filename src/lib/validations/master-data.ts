@@ -12,7 +12,7 @@ export type SupplierInput = z.infer<typeof supplierSchema>
 export const categorySchema = z.object({
   name: z.string().min(1, "Nama kategori wajib diisi"),
   description: z.string().nullable(),
-  sort_order: z.coerce.number().int(),
+  sort_order: z.number().int(),
   is_active: z.boolean(),
 })
 export type CategoryInput = z.infer<typeof categorySchema>
