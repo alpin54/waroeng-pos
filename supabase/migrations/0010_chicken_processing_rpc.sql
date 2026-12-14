@@ -124,7 +124,7 @@ begin
 
   update chicken_purchase_details
     set remaining_chickens = v_remaining - v_chickens,
-        status = case when v_remaining - v_chickens = 0 then 'processed' else 'partially_processed' end
+        status = case when v_remaining - v_chickens = 0 then 'processed' else 'partially_processed' end::batch_status
     where purchase_id = v_purchase_id;
 
   return jsonb_build_object('batch_id', v_batch_id, 'allocatable_cost', v_allocatable_cost, 'total_weighted_output', v_total_weighted_output);

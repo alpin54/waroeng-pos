@@ -233,7 +233,7 @@ begin
     where sr.sale_id = v_sale.id;
 
   update sales
-    set status = case when v_refunded_items_count >= v_all_items_count then 'refunded' else 'partially_refunded' end
+    set status = case when v_refunded_items_count >= v_all_items_count then 'refunded' else 'partially_refunded' end::sale_status
     where id = v_sale.id;
 
   insert into cash_movements (outlet_id, direction, amount, source_type, source_id, description, created_by)
