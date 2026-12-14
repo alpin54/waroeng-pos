@@ -1,11 +1,10 @@
 import { Plus } from "lucide-react"
 
 import { PageHeader } from "@/components/shared/page-header"
-import { DataTable } from "@/components/shared/data-table"
 import { Button } from "@/components/ui/button"
 import { assertRole, getSessionUser } from "@/lib/auth/session"
 import { createClient } from "@/lib/supabase/server"
-import { makeInventoryItemColumns } from "@/features/inventory-items/columns"
+import { IngredientsTable } from "@/features/inventory-items/ingredients-table"
 import { ItemFormDialog } from "@/features/inventory-items/item-form-dialog"
 
 export default async function IngredientsPage() {
@@ -48,7 +47,7 @@ export default async function IngredientsPage() {
       {error ? (
         <p className="text-sm text-destructive">Gagal memuat data item: {error.message}</p>
       ) : (
-        <DataTable columns={makeInventoryItemColumns(unitOptions)} data={normalizedItems} emptyMessage="Belum ada item inventory." />
+        <IngredientsTable items={normalizedItems} units={unitOptions} />
       )}
     </div>
   )
