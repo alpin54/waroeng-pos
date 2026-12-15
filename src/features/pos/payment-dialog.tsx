@@ -1,223 +1,282 @@
 "use client"
 
-import { useState } from "react"
-import { createClient } from "@/lib/supabase/client"
+import { Banknote, CheckCircle2, CreditCard, Landmark, Printer, QrCode, Wallet } from "lucide-react"
+import { useState, useTransition } from "react"
+import { toast } from "sonner"
+
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { toast } from "sonner"
+import { cn } from "@/lib/utils"
 import { formatCurrency } from "@/lib/utils/format"
+import { cartTotals, usePosCart } from "@/stores/pos-cart-store"
+import { checkoutSale } from "./actions"
+import { Receipt, usePrintReceipt, type PaperWidth } from "./receipt"
+import type { PaymentMethodOption, ReceiptData } from "./types"
 
-interface CartItem {
-  product_id: string
-  product_name: string
-  base_selling_price: number
-  quantity: number
+const METHOD_ICONS: Record<PaymentMethodOption["type"], typeof Wallet> = {
+  cash: Banknote,
+  qris: QrCode,
+  bank_transfer: Landmark,
+  debit: CreditCard,
+  other: Wallet,
 }
 
-interface PaymentDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  cartItems: CartItem[]
-  subtotal: number
-  discount: number
-  grandTotal: number
-  orderType: string
-  outletId: string
-  userId: string
-  locations: Array<{ id: string; name: string }>
-  onSuccess?: () => void
-}
+const PAPER_KEY = "ayam-penyet-receipt-width"
 
-const PAYMENT_METHODS = [
-  { value: "cash", label: "Tunai" },
-  { value: "qris", label: "QRIS" },
-  { value: "bank_transfer", label: "Transfer Bank" },
-  { value: "debit", label: "Debit" },
-]
+/** "Uang pas" plus the next round banknote amounts above the total. */
+function quickCashAmounts(total: number) {
+  const amounts = new Set<number>([total])
+  for (const step of [5000, 10000, 20000, 50000, 100000]) {
+    const rounded = Math.ceil(total / step) * step
+    if (rounded > total) amounts.add(rounded)
+  }
+  return [...amounts].sort((a, b) => a - b).slice(0, 5)
+}
 
 export function PaymentDialog({
   open,
   onOpenChange,
-  cartItems,
-  subtotal,
-  discount,
-  grandTotal,
-  orderType,
   outletId,
-  userId,
-  locations,
-  onSuccess,
-}: PaymentDialogProps) {
-  const [paymentMethod, setPaymentMethod] = useState("cash")
-  const [cashReceived, setCashReceived] = useState<number>(grandTotal)
-  const [locationId, setLocationId] = useState<string>(locations[0]?.id || "")
-  const [pending, setPending] = useState(false)
-  const supabase = createClient()
+  shiftId,
+  paymentMethods,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  outletId: string
+  shiftId: string | null
+  paymentMethods: PaymentMethodOption[]
+}) {
+  const cart = usePosCart()
+  const { subtotal, discount, grandTotal } = cartTotals(cart.lines, cart.discount)
 
-  const change = paymentMethod === "cash" ? Math.max(0, cashReceived - grandTotal) : 0
+  const [methodCode, setMethodCode] = useState(paymentMethods[0]?.code ?? "cash")
+  const [cashInput, setCashInput] = useState("")
+  const [reference, setReference] = useState("")
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null)
+  const [paper, setPaper] = useState<PaperWidth>(() =>
+    typeof window !== "undefined" && window.localStorage.getItem(PAPER_KEY) === "58" ? "58" : "80"
+  )
+  const [isPending, startTransition] = useTransition()
+  const printer = usePrintReceipt()
 
-  async function processPayment() {
-    try {
-      setPending(true)
+  const method = paymentMethods.find((m) => m.code === methodCode) ?? paymentMethods[0]
+  const isCash = method?.type === "cash"
+  const cashReceived = cashInput === "" ? 0 : Number(cashInput)
+  const change = isCash ? cashReceived - grandTotal : 0
+  const canPay = !!method && cart.lines.length > 0 && grandTotal > 0 && (!isCash || cashReceived >= grandTotal)
 
-      if (paymentMethod === "cash" && cashReceived < grandTotal) {
-        toast.error("Uang tunai tidak cukup")
-        return
-      }
+  function reset() {
+    setCashInput("")
+    setReference("")
+    setReceipt(null)
+  }
 
-      const payload = {
-        p_outlet_id: outletId,
-        p_location_id: locationId,
-        p_order_type: orderType,
-        p_items: cartItems.map(item => ({
-          product_id: item.product_id,
-          quantity: item.quantity,
+  function pay() {
+    if (!canPay || !method) return
+    startTransition(async () => {
+      const result = await checkoutSale({
+        outlet_id: outletId,
+        shift_id: shiftId,
+        idempotency_key: cart.checkoutKey,
+        order_type: cart.orderType,
+        table_number: cart.tableNumber,
+        order_notes: cart.orderNotes,
+        discount,
+        payment_type: method.type,
+        payment_reference: isCash ? "" : reference,
+        amount: grandTotal,
+        cash_received: isCash ? cashReceived : null,
+        items: cart.lines.map((line) => ({
+          product_id: line.productId,
+          variant_id: line.variantId,
+          quantity: line.quantity,
+          notes: line.notes,
         })),
-        p_subtotal: subtotal,
-        p_discount: discount,
-        p_grand_total: grandTotal,
-        p_payment_method: paymentMethod,
-        p_cash_received: paymentMethod === "cash" ? cashReceived : null,
-      }
+      })
 
-      const { data: result, error } = await supabase.rpc("checkout_sale", payload)
-
-      if (error) {
-        console.error("Checkout error:", error)
-        toast.error(`Gagal: ${error.message}`)
+      if (!result.ok) {
+        toast.error("Pembayaran gagal", { description: result.error })
         return
       }
+      cart.clear()
+      setReceipt(result.data)
+    })
+  }
 
-      toast.success(
-        `Transaksi ${result.invoice_number} berhasil. Total: ${formatCurrency(grandTotal)}`
-      )
+  function finish() {
+    reset()
+    onOpenChange(false)
+  }
 
-      // Print receipt (simulated)
-      window.print()
-
-      onSuccess?.()
-      onOpenChange(false)
-    } catch (err) {
-      console.error("Error:", err)
-      toast.error("Terjadi kesalahan saat memproses pembayaran")
-    } finally {
-      setPending(false)
-    }
+  function choosePaper(width: PaperWidth) {
+    setPaper(width)
+    window.localStorage.setItem(PAPER_KEY, width)
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Pembayaran</DialogTitle>
-          <DialogDescription>Konfirmasi pembayaran dan metode pembayaran</DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          {/* Payment Method */}
-          <div>
-            <Label className="text-sm font-medium">Metode Pembayaran</Label>
-            <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-              <SelectTrigger className="mt-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PAYMENT_METHODS.map(pm => (
-                  <SelectItem key={pm.value} value={pm.value}>
-                    {pm.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Location */}
-          <div>
-            <Label className="text-sm font-medium">Lokasi</Label>
-            <Select value={locationId} onValueChange={setLocationId}>
-              <SelectTrigger className="mt-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {locations.map(loc => (
-                  <SelectItem key={loc.id} value={loc.id}>
-                    {loc.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Summary */}
-          <div className="bg-muted p-3 rounded-lg space-y-1 text-sm">
-            <div className="flex justify-between">
-              <span>Subtotal</span>
-              <span>{formatCurrency(subtotal)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Diskon</span>
-              <span>-{formatCurrency(discount)}</span>
-            </div>
-            <div className="border-t pt-1 flex justify-between font-bold">
-              <span>Total</span>
-              <span>{formatCurrency(grandTotal)}</span>
-            </div>
-          </div>
-
-          {/* Cash Received (for cash payments) */}
-          {paymentMethod === "cash" && (
-            <div>
-              <Label className="text-sm font-medium">Uang Diterima</Label>
-              <Input
-                type="number"
-                value={cashReceived}
-                onChange={e => setCashReceived(Number(e.target.value))}
-                className="mt-1"
-                min="0"
-              />
-              <div className="mt-2 text-sm">
-                <div className="flex justify-between">
-                  <span>Kembalian</span>
-                  <span className="font-semibold">{formatCurrency(change)}</span>
-                </div>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (isPending) return
+        if (!next) finish()
+        else onOpenChange(next)
+      }}
+    >
+      <DialogContent
+        className="flex h-dvh max-h-dvh w-full max-w-full flex-col gap-0 overflow-y-auto rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:max-w-lg sm:rounded-xl"
+        onInteractOutside={(e) => e.preventDefault()}
+      >
+        {receipt ? (
+          <>
+            <DialogHeader className="items-center border-b p-6 text-center">
+              <CheckCircle2 className="size-10 text-green-600" aria-hidden />
+              <DialogTitle>Pembayaran Berhasil</DialogTitle>
+              <DialogDescription>{receipt.invoiceNumber}</DialogDescription>
+              {receipt.change !== null ? (
+                <p className="pt-2 text-sm">
+                  Kembalian <span className="block text-3xl font-bold">{formatCurrency(receipt.change)}</span>
+                </p>
+              ) : null}
+            </DialogHeader>
+            <div className="flex flex-1 justify-center overflow-y-auto bg-muted/40 p-4">
+              <div className="h-fit rounded border bg-white p-3 shadow-sm">
+                <Receipt data={receipt} width={paper} />
               </div>
             </div>
-          )}
+            <DialogFooter className="flex-col gap-3 border-t p-4 sm:flex-col">
+              <div className="flex items-center justify-center gap-2 text-sm">
+                <span className="text-muted-foreground">Kertas</span>
+                {(["58", "80"] as const).map((w) => (
+                  <Button key={w} size="sm" variant={paper === w ? "default" : "outline"} onClick={() => choosePaper(w)}>
+                    {w}mm
+                  </Button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" size="lg" onClick={() => printer.print(receipt, paper)}>
+                  <Printer className="size-4" />
+                  Cetak Struk
+                </Button>
+                <Button size="lg" onClick={finish} autoFocus>
+                  Transaksi Baru
+                </Button>
+              </div>
+            </DialogFooter>
+            {printer.portal}
+          </>
+        ) : (
+          <>
+            <DialogHeader className="border-b p-4 text-left sm:p-6">
+              <DialogTitle>Pembayaran</DialogTitle>
+              <DialogDescription>
+                {cart.lines.reduce((n, l) => n + l.quantity, 0)} item · Subtotal {formatCurrency(subtotal)}
+                {discount > 0 ? ` · Diskon ${formatCurrency(discount)}` : ""}
+              </DialogDescription>
+            </DialogHeader>
 
-          {/* Action Buttons */}
-          <div className="flex gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              className="flex-1"
-            >
-              Batal
-            </Button>
-            <Button
-              onClick={processPayment}
-              disabled={pending || (paymentMethod === "cash" && cashReceived < grandTotal)}
-              className="flex-1"
-            >
-              {pending ? "Memproses..." : "Bayar"}
-            </Button>
-          </div>
-        </div>
+            <div className="flex-1 space-y-5 p-4 sm:p-6">
+              <div className="rounded-lg bg-primary/10 p-4 text-center">
+                <p className="text-sm text-muted-foreground">Total Tagihan</p>
+                <p className="text-3xl font-bold text-primary">{formatCurrency(grandTotal)}</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Metode Pembayaran</Label>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Metode pembayaran">
+                  {paymentMethods.map((m) => {
+                    const Icon = METHOD_ICONS[m.type]
+                    const active = m.code === method?.code
+                    return (
+                      <button
+                        key={m.code}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setMethodCode(m.code)}
+                        className={cn(
+                          "flex h-14 items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors",
+                          active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"
+                        )}
+                      >
+                        <Icon className="size-4" aria-hidden />
+                        {m.name}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {isCash ? (
+                <div className="space-y-2">
+                  <Label htmlFor="cash-received">Uang Diterima</Label>
+                  <Input
+                    id="cash-received"
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="h-12 text-right text-lg"
+                    value={cashInput === "" ? "" : new Intl.NumberFormat("id-ID").format(Number(cashInput))}
+                    onChange={(e) => setCashInput(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") pay()
+                    }}
+                    autoFocus
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    {quickCashAmounts(grandTotal).map((amount) => (
+                      <Button
+                        key={amount}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCashInput(String(amount))}
+                      >
+                        {amount === grandTotal ? "Uang Pas" : formatCurrency(amount)}
+                      </Button>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg border p-3">
+                    <span className="text-sm text-muted-foreground">Kembalian</span>
+                    <span className={cn("text-xl font-semibold", change < 0 && "text-destructive")}>
+                      {cashInput === "" ? "-" : change < 0 ? `Kurang ${formatCurrency(-change)}` : formatCurrency(change)}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="payment-reference">No. Referensi (opsional)</Label>
+                  <Input
+                    id="payment-reference"
+                    placeholder="Contoh: 4 digit terakhir / ID transaksi"
+                    value={reference}
+                    maxLength={100}
+                    onChange={(e) => setReference(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Pastikan pembayaran {method?.name} sudah diterima sebelum menyelesaikan transaksi.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <DialogFooter className="grid grid-cols-2 gap-2 border-t p-4 sm:p-6">
+              <Button variant="outline" size="lg" onClick={finish} disabled={isPending}>
+                Kembali
+              </Button>
+              <Button size="lg" onClick={pay} disabled={!canPay || isPending}>
+                {isPending ? "Memproses..." : `Bayar ${formatCurrency(grandTotal)}`}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )

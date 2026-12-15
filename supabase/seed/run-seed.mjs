@@ -44,7 +44,8 @@ async function upsertUser(email, password, fullName, role) {
     email,
     password,
     email_confirm: true,
-    user_metadata: { full_name: fullName, role },
+    user_metadata: { full_name: fullName },
+    app_metadata: { role },
   });
   if (error) {
     console.error(`FAILED: create user ${email}`, error);
@@ -395,23 +396,25 @@ async function main() {
   // Stock in for other ingredients at both outlet locations (so sales can
   // actually deduct against them) via record_other_purchase.
   for (const locId of [loc1, loc2, locWarehouse]) {
+    const items = [
+      { inventory_item_id: beras.id, quantity: 10, unit_id: units.kg, unit_price: 12000 },
+      { inventory_item_id: minyak.id, quantity: 5, unit_id: units.l, unit_price: 16000 },
+      { inventory_item_id: sambal.id, quantity: 2000, unit_id: units.g, unit_price: 50 },
+      { inventory_item_id: kol.id, quantity: 2000, unit_id: units.g, unit_price: 15 },
+      { inventory_item_id: timun.id, quantity: 2000, unit_id: units.g, unit_price: 10 },
+      { inventory_item_id: kemasan.id, quantity: 100, unit_id: units.pcs, unit_price: 500 },
+      { inventory_item_id: tehBotol.id, quantity: 48, unit_id: units.pcs, unit_price: 3500 },
+    ];
+    const total = items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
     const { error: otherErr } = await adminClient.rpc("record_other_purchase", {
       p_payload: {
         purchase_date: new Date().toISOString().slice(0, 10),
         supplier_id: supplierGroceries.id,
         receiving_location_id: locId,
-        payment_status: "paid",
+        payment_method: "cash",
+        paid_amount: total,
         notes: "Pembelian bahan baku demo",
-        created_by: adminId,
-        items: [
-          { inventory_item_id: beras.id, purchase_quantity: 10, purchase_unit_id: units.kg, base_quantity: 10000, unit_price: 12000 },
-          { inventory_item_id: minyak.id, purchase_quantity: 5, purchase_unit_id: units.l, base_quantity: 5000, unit_price: 16000 },
-          { inventory_item_id: sambal.id, purchase_quantity: 2000, purchase_unit_id: units.g, base_quantity: 2000, unit_price: 50 },
-          { inventory_item_id: kol.id, purchase_quantity: 2000, purchase_unit_id: units.g, base_quantity: 2000, unit_price: 15 },
-          { inventory_item_id: timun.id, purchase_quantity: 2000, purchase_unit_id: units.g, base_quantity: 2000, unit_price: 10 },
-          { inventory_item_id: kemasan.id, purchase_quantity: 100, purchase_unit_id: units.pcs, base_quantity: 100, unit_price: 500 },
-          { inventory_item_id: tehBotol.id, purchase_quantity: 48, purchase_unit_id: units.pcs, base_quantity: 48, unit_price: 3500 },
-        ],
+        items,
       },
     });
     if (otherErr) {
@@ -424,39 +427,37 @@ async function main() {
   // Transfer some processed chicken parts from warehouse to each outlet so
   // POS sales have stock to deduct from.
   for (const [destLoc, destLabel] of [[loc1, "Outlet 1"], [loc2, "Outlet 2"]]) {
-    const { data: transferRes, error: transferInsertErr } = await adminClient
-      .from("stock_transfers")
-      .insert({
-        transfer_number: `TRF-DEMO-${destLabel.replace(/\s/g, "")}-${Date.now()}`,
+    const { data: transferRes, error: transferErr } = await adminClient.rpc("create_stock_transfer", {
+      p_payload: {
         source_location_id: locWarehouse,
         destination_location_id: destLoc,
-        requested_by: adminId,
-      })
-      .select()
-      .single();
-    if (transferInsertErr) {
-      console.error("FAILED: create transfer", transferInsertErr);
+        notes: `Transfer demo ke ${destLabel}`,
+        dispatch: true,
+        items: [
+          { inventory_item_id: parts["AYM-DADA"].item.id, quantity: 10 },
+          { inventory_item_id: parts["AYM-PAHA-ATAS"].item.id, quantity: 5 },
+        ],
+      },
+    });
+    if (transferErr) {
+      console.error("FAILED: create/dispatch transfer", transferErr);
       process.exit(1);
     }
 
-    const items = [
-      { inventory_item_id: parts["AYM-DADA"].item.id, quantity_sent: 10 },
-      { inventory_item_id: parts["AYM-PAHA-ATAS"].item.id, quantity_sent: 5 },
-    ];
-    for (const item of items) {
-      await adminClient.from("stock_transfer_items").insert({ transfer_id: transferRes.id, ...item });
-    }
-
-    await adminClient.rpc("dispatch_stock_transfer", { p_transfer_id: transferRes.id, p_user_id: adminId });
-
-    const { data: lines } = await adminClient.from("stock_transfer_items").select("*").eq("transfer_id", transferRes.id);
-    await adminClient.rpc("receive_stock_transfer", {
+    const { data: lines } = await adminClient
+      .from("stock_transfer_items")
+      .select("id, quantity_sent")
+      .eq("transfer_id", transferRes.transfer_id);
+    const { error: receiveErr } = await adminClient.rpc("receive_stock_transfer", {
       p_payload: {
-        transfer_id: transferRes.id,
-        received_by: adminId,
+        transfer_id: transferRes.transfer_id,
         items: lines.map((l) => ({ transfer_item_id: l.id, quantity_received: l.quantity_sent })),
       },
     });
+    if (receiveErr) {
+      console.error("FAILED: receive transfer", receiveErr);
+      process.exit(1);
+    }
     console.log(`OK: demo stock transfer to ${destLabel}`);
   }
 
@@ -467,7 +468,6 @@ async function main() {
   const { data: sale1, error: sale1Err } = await cashierClient1.rpc("checkout_sale", {
     p_payload: {
       outlet_id: outlet1.id,
-      cashier_id: cashier1Id,
       order_type: "dine_in",
       table_number: "5",
       idempotency_key: `seed-sale-1-${Date.now()}`,
@@ -476,7 +476,7 @@ async function main() {
       service_charge: 0,
       cash_received: 50000,
       payments: [{ payment_method: "cash", amount: 28000 }],
-      items: [{ product_id: productDada.id, quantity: 1, unit_price: 22000, discount: 0 }, { product_id: productTehBotol.id, quantity: 1, unit_price: 6000, discount: 0 }],
+      items: [{ product_id: productDada.id, quantity: 1 }, { product_id: productTehBotol.id, quantity: 1 }],
     },
   });
   if (sale1Err) {
@@ -491,7 +491,6 @@ async function main() {
   const { data: sale2, error: sale2Err } = await cashierClient2.rpc("checkout_sale", {
     p_payload: {
       outlet_id: outlet2.id,
-      cashier_id: cashier2Id,
       order_type: "takeaway",
       idempotency_key: `seed-sale-2-${Date.now()}`,
       discount: 0,
@@ -499,7 +498,7 @@ async function main() {
       service_charge: 0,
       cash_received: 25000,
       payments: [{ payment_method: "cash", amount: 23000 }],
-      items: [{ product_id: productPahaAtas.id, quantity: 1, unit_price: 23000, discount: 0 }],
+      items: [{ product_id: productPahaAtas.id, quantity: 1 }],
     },
   });
   if (sale2Err) {

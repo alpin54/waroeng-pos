@@ -128,3 +128,22 @@
     @apply font-sans;
   }
 }
+/* Thermal receipt printing: only the .print-root portal is printed. */
+.print-root {
+  display: none;
+}
+
+@media print {
+  body > *:not(.print-root) {
+    display: none !important;
+  }
+
+  .print-root {
+    display: block;
+  }
+
+  .print-root .receipt {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

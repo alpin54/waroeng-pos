@@ -1,191 +1,145 @@
 "use client"
 
-import { useState } from "react"
-import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Plus, Trash2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
-import { stockTransferSchema, type StockTransferInput } from "@/lib/validations/stock-transfer"
+import { ArrowRight, Plus, Trash2 } from "lucide-react"
+import { useState, useTransition } from "react"
+import { useFieldArray, useForm, useWatch } from "react-hook-form"
+import { toast } from "sonner"
+
+import { SearchableSelect } from "@/components/shared/searchable-select"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { toast } from "sonner"
-import { formatCurrency } from "@/lib/utils/format"
+import { formatQuantity, todayInJakarta } from "@/lib/utils/format"
+import { stockTransferSchema, type StockTransferInput } from "@/lib/validations/stock-transfer"
+import { createStockTransfer } from "./actions"
+import type { LocationOption, StockMap, TransferableItem } from "./types"
 
-interface StockTransferFormDialogProps {
-  locations: Array<{ id: string; name: string }>
-  inventoryItems: Array<{ id: string; name: string }>
-  onSuccess?: () => void
+function emptyValues(): StockTransferInput {
+  return {
+    transfer_date: todayInJakarta(),
+    source_location_id: "",
+    destination_location_id: "",
+    items: [{ inventory_item_id: "", quantity: 0 }],
+    notes: "",
+    dispatch: true,
+  }
 }
 
 export function StockTransferFormDialog({
   locations,
-  inventoryItems,
-  onSuccess,
-}: StockTransferFormDialogProps) {
+  items,
+  stock,
+}: {
+  locations: LocationOption[]
+  items: TransferableItem[]
+  stock: StockMap
+}) {
   const [open, setOpen] = useState(false)
-  const [pending, setPending] = useState(false)
-  const supabase = createClient()
+  const [isPending, startTransition] = useTransition()
 
   const form = useForm<StockTransferInput>({
     resolver: zodResolver(stockTransferSchema),
-    defaultValues: {
-      transfer_date: new Date().toISOString().split("T")[0],
-      source_location_id: "",
-      destination_location_id: "",
-      items: [
-        {
-          inventory_item_id: "",
-          quantity: 0,
-        },
-      ],
-      notes: null,
-    },
+    defaultValues: emptyValues(),
   })
+  const { fields, append, remove } = useFieldArray({ control: form.control, name: "items" })
 
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: "items",
-  })
+  const sourceId = useWatch({ control: form.control, name: "source_location_id" })
+  const lines = useWatch({ control: form.control, name: "items" })
 
-  const selectedItems = form.watch("items")
-  const sourceId = form.watch("source_location_id")
-  const destId = form.watch("destination_location_id")
+  const available = (itemId: string) => (sourceId && itemId ? (stock[`${sourceId}:${itemId}`] ?? 0) : null)
+  const itemById = new Map(items.map((i) => [i.id, i]))
 
-  async function onSubmit(data: StockTransferInput) {
-    try {
-      if (sourceId === destId) {
-        toast.error("Lokasi sumber dan tujuan tidak boleh sama")
-        return
-      }
-
-      setPending(true)
-
-      // Create transfer record
-      const { data: transfer, error: transferError } = await supabase
-        .from("stock_transfers")
-        .insert({
-          transfer_date: data.transfer_date,
-          source_location_id: sourceId,
-          destination_location_id: destId,
-          status: "draft",
-          notes: data.notes,
-        })
-        .select()
-
-      if (transferError || !transfer?.[0]) {
-        console.error("Insert error:", transferError)
-        toast.error(`Gagal: ${transferError?.message || "Gagal membuat transfer"}`)
-        return
-      }
-
-      const transferId = transfer[0].id
-
-      // Create transfer items
-      const { error: itemsError } = await supabase
-        .from("stock_transfer_items")
-        .insert(
-          data.items.map(item => ({
-            stock_transfer_id: transferId,
-            inventory_item_id: item.inventory_item_id,
-            quantity: item.quantity,
-            received_quantity: 0,
-          }))
-        )
-
-      if (itemsError) {
-        console.error("Items insert error:", itemsError)
-        toast.error(`Gagal: ${itemsError.message}`)
-        // Should ideally rollback the transfer insert, but for now just warn
-        return
-      }
-
-      toast.success(
-        `Transfer stok berhasil dibuat dengan nomor: ${transfer[0].transfer_number}`
-      )
-      form.reset()
-      setOpen(false)
-      onSuccess?.()
-    } catch (err) {
-      console.error("Error:", err)
-      toast.error("Terjadi kesalahan saat membuat transfer stok")
-    } finally {
-      setPending(false)
+  const itemOptions = items.map((item) => {
+    const qty = available(item.id)
+    return {
+      value: item.id,
+      label: item.name,
+      description: qty === null ? item.sku : `${item.sku} · Stok sumber: ${formatQuantity(qty, item.unit)}`,
     }
+  })
+
+  const overStock = lines.some((line) => {
+    const qty = available(line.inventory_item_id)
+    return qty !== null && line.quantity > qty
+  })
+
+  function submit(dispatch: boolean) {
+    form.setValue("dispatch", dispatch)
+    void form.handleSubmit((values) => {
+      startTransition(async () => {
+        const result = await createStockTransfer(values)
+        if (!result.ok) {
+          toast.error("Transfer gagal disimpan", { description: result.error })
+          return
+        }
+        toast.success(
+          result.data.status === "in_transit"
+            ? `Transfer ${result.data.transfer_number} dikirim`
+            : `Draft ${result.data.transfer_number} disimpan`,
+          {
+            description:
+              result.data.status === "in_transit"
+                ? "Stok sumber sudah dikurangi. Konfirmasi penerimaan di lokasi tujuan."
+                : "Stok belum berpindah sampai transfer dikirim.",
+          }
+        )
+        setOpen(false)
+        form.reset(emptyValues())
+      })
+    })()
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (isPending) return
+        setOpen(next)
+      }}
+    >
       <DialogTrigger asChild>
         <Button>
-          <Plus className="h-4 w-4 mr-2" />
-          Buat Transfer Stok
+          <Plus className="size-4" />
+          Buat Transfer
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Buat Transfer Stok</DialogTitle>
           <DialogDescription>
-            Pindahkan stok dari satu lokasi ke lokasi lain
+            Pindahkan stok antar gudang dan outlet. Nilai persediaan ikut berpindah dengan HPP rata-rata lokasi sumber.
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="transfer_date"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Tanggal Transfer</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div className="space-y-2"></div>
-
+          <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-[1fr_auto_1fr]">
               <FormField
                 control={form.control}
                 name="source_location_id"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Lokasi Sumber</FormLabel>
+                    <FormLabel>Dari</FormLabel>
                     <Select value={field.value} onValueChange={field.onChange}>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Pilih lokasi sumber" />
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Lokasi sumber" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {locations.map(l => (
+                        {locations.map((l) => (
                           <SelectItem key={l.id} value={l.id}>
                             {l.name}
                           </SelectItem>
@@ -196,22 +150,22 @@ export function StockTransferFormDialog({
                   </FormItem>
                 )}
               />
-
+              <ArrowRight className="mt-8 hidden size-4 text-muted-foreground sm:block" aria-hidden />
               <FormField
                 control={form.control}
                 name="destination_location_id"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Lokasi Tujuan</FormLabel>
+                    <FormLabel>Ke</FormLabel>
                     <Select value={field.value} onValueChange={field.onChange}>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Pilih lokasi tujuan" />
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Lokasi tujuan" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {locations.map(l => (
-                          <SelectItem key={l.id} value={l.id}>
+                        {locations.map((l) => (
+                          <SelectItem key={l.id} value={l.id} disabled={l.id === sourceId}>
                             {l.name}
                           </SelectItem>
                         ))}
@@ -223,85 +177,118 @@ export function StockTransferFormDialog({
               />
             </div>
 
-            {/* Items Table */}
-            <div className="border rounded-lg overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-muted border-b">
-                  <tr>
-                    <th className="text-left p-2 font-medium">Item</th>
-                    <th className="text-right p-2 font-medium w-24">Qty</th>
-                    <th className="text-center p-2 w-10"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {fields.map((field, index) => (
-                    <tr key={field.id} className="border-b hover:bg-muted/50">
-                      <td className="p-2">
-                        <FormField
-                          control={form.control}
-                          name={`items.${index}.inventory_item_id`}
-                          render={({ field }) => (
-                            <Select value={field.value} onValueChange={field.onChange}>
-                              <SelectTrigger className="h-8">
-                                <SelectValue placeholder="Pilih item" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {inventoryItems.map(i => (
-                                  <SelectItem key={i.id} value={i.id}>
-                                    {i.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
-                        />
-                      </td>
-                      <td className="p-2">
-                        <FormField
-                          control={form.control}
-                          name={`items.${index}.quantity`}
-                          render={({ field }) => (
-                            <Input
-                              type="number"
-                              step="0.01"
-                              className="h-8 text-right"
-                              {...field}
-                              onChange={e => field.onChange(Number(e.target.value))}
-                            />
-                          )}
-                        />
-                      </td>
-                      <td className="p-2 text-center">
-                        {fields.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => remove(index)}
-                            className="text-destructive hover:bg-destructive/10 rounded p-1"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <FormField
+              control={form.control}
+              name="transfer_date"
+              render={({ field }) => (
+                <FormItem className="sm:max-w-56">
+                  <FormLabel>Tanggal Transfer</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                append({
-                  inventory_item_id: "",
-                  quantity: 0,
-                })
-              }
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Tambah Item
-            </Button>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">Item</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => append({ inventory_item_id: "", quantity: 0 })}
+                >
+                  <Plus className="size-4" />
+                  Tambah Item
+                </Button>
+              </div>
+
+              <div className="divide-y rounded-lg border">
+                {fields.map((field, index) => {
+                  const line = lines[index]
+                  const item = line ? itemById.get(line.inventory_item_id) : undefined
+                  const qtyAvailable = line ? available(line.inventory_item_id) : null
+                  const exceeds = qtyAvailable !== null && (line?.quantity ?? 0) > qtyAvailable
+
+                  return (
+                    <div key={field.id} className="grid gap-3 p-3 sm:grid-cols-[1fr_10rem_auto] sm:items-start">
+                      <FormField
+                        control={form.control}
+                        name={`items.${index}.inventory_item_id`}
+                        render={({ field: f, fieldState }) => (
+                          <FormItem>
+                            <FormControl>
+                              <SearchableSelect
+                                value={f.value}
+                                onChange={f.onChange}
+                                options={itemOptions.map((o) => ({
+                                  ...o,
+                                  disabled:
+                                    o.value !== f.value && lines.some((l) => l.inventory_item_id === o.value),
+                                }))}
+                                placeholder="Pilih item inventory"
+                                searchPlaceholder="Cari nama atau SKU..."
+                                aria-invalid={!!fieldState.error}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name={`items.${index}.quantity`}
+                        render={({ field: f }) => (
+                          <FormItem>
+                            <div className="relative">
+                              <FormControl>
+                                <Input
+                                  type="number"
+                                  inputMode="decimal"
+                                  min={0}
+                                  step="any"
+                                  className="pr-12 text-right"
+                                  aria-label="Kuantitas"
+                                  value={Number.isNaN(f.value) || f.value === 0 ? "" : f.value}
+                                  onChange={(e) => f.onChange(e.target.value === "" ? 0 : e.target.valueAsNumber)}
+                                  aria-invalid={exceeds}
+                                />
+                              </FormControl>
+                              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+                                {item?.unit ?? ""}
+                              </span>
+                            </div>
+                            {qtyAvailable !== null && line?.inventory_item_id ? (
+                              <p className={exceeds ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                                Tersedia {formatQuantity(qtyAvailable, item?.unit)}
+                              </p>
+                            ) : null}
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Hapus item"
+                        disabled={fields.length === 1}
+                        onClick={() => remove(index)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+              {form.formState.errors.items?.root?.message || form.formState.errors.items?.message ? (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.items?.root?.message ?? form.formState.errors.items?.message}
+                </p>
+              ) : null}
+            </div>
 
             <FormField
               control={form.control}
@@ -310,26 +297,26 @@ export function StockTransferFormDialog({
                 <FormItem>
                   <FormLabel>Catatan</FormLabel>
                   <FormControl>
-                    <Textarea
-                      placeholder="Catatan transfer..."
-                      className="h-20"
-                      {...field}
-                      value={field.value || ""}
-                    />
+                    <Textarea rows={2} placeholder="Opsional, misal: nama kurir" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <div className="flex justify-end gap-2 pt-4">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <DialogFooter className="gap-2 sm:justify-between">
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={isPending}>
                 Batal
               </Button>
-              <Button type="submit" disabled={pending}>
-                {pending ? "Menyimpan..." : "Buat Transfer"}
-              </Button>
-            </div>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                <Button type="button" variant="outline" disabled={isPending} onClick={() => submit(false)}>
+                  Simpan Draft
+                </Button>
+                <Button type="button" disabled={isPending || overStock} onClick={() => submit(true)}>
+                  {isPending ? "Memproses..." : "Simpan & Kirim"}
+                </Button>
+              </div>
+            </DialogFooter>
           </form>
         </Form>
       </DialogContent>

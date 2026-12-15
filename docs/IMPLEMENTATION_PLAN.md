@@ -1,0 +1,99 @@
+# Implementation Plan & Status
+
+Living document. Update the status table whenever a module lands. Requirements live in
+`CLAUDE.md` / `docs/SPEC.md`; this file records how they are being met and what is left.
+
+## Architecture in one paragraph
+
+Next.js App Router (server components for reads, server actions for writes) on Supabase.
+**Every business write goes through a `SECURITY DEFINER` PL/pgSQL RPC** that checks
+`auth.uid()`, role and location access itself, runs in one transaction, and writes the
+immutable `inventory_movements` ledger via `record_inventory_movement()` (moving
+weighted-average cost, balance row locked `FOR UPDATE`, negative stock impossible).
+Tables that hold business documents have **no INSERT/UPDATE RLS policy** for API users, so
+the RPCs are the only write path. Cost/HPP data is unreadable by cashiers (RLS + column
+grants + owner/admin-only report functions).
+
+## Critical business assumptions
+
+| Topic | Decision |
+| --- | --- |
+| Inventory costing | Perpetual moving weighted average per item per location. |
+| Units | Stock is held in the item's base unit. Purchases and recipes may use any unit with a `unit_conversions` row; conversion happens in the database (`convert_to_base_quantity`). |
+| Purchases vs expenses | Purchase total (incl. extra costs, minus invoice discount, allocated to lines by value) is capitalised into inventory. It never appears as an operating expense; it reaches profit only as COGS when sold. |
+| Prices at checkout | Resolved server-side: outlet override, else base price, plus variant delta. Client prices are ignored. |
+| Recipes | One active recipe per product/variant. Items can be limited to order types (e.g. packaging only for takeaway/delivery). No recipe = no stock deduction and HPP 0. |
+| Transfers | Dispatch deducts source at its current average cost (snapshotted on the line). Receipt adds the received quantity at that cost. A shortfall is booked as an inventory loss (`inventory_wastes`, reason `lainnya`) at the source. Cancelling an in-transit transfer reverses the deduction. Transfers are never purchases, sales, or expenses. |
+| Locations | One inventory location per outlet. The central warehouse is an `outlets` row with `is_central_warehouse = true` plus a `warehouse` location. Admins can manage their assigned outlets and the warehouse; owners can manage everything. |
+| User roles | Taken only from `auth.users.raw_app_meta_data.role` (server-set). Self-sign-up always becomes `cashier`. |
+
+## Applying database changes
+
+There is no Supabase CLI link in this repo. Migrations are applied by running the files in
+`supabase/migrations/` **in order** in the Supabase SQL editor. For a fresh project, paste
+`docs/ALL_MIGRATIONS_COMBINED.sql` (regenerate it after adding a migration; the command is in
+its header), then run `node supabase/seed/run-seed.mjs` for demo data.
+
+Database logic is tested without a live project: `npm run test:db` applies every migration
+to an in-process Postgres (PGlite) with a stub `auth` schema and runs `tests/db/*.test.mjs`.
+
+## Status
+
+Legend: ✅ done and tested · 🟡 partial · ⬜ not started
+
+### Phase 1 – Foundation
+| Item | Status | Notes |
+| --- | --- | --- |
+| Schema, RLS, core RPCs (0001–0016) | ✅ | Hardened in 0017–0020. |
+| Auth, session helpers, app shell, outlet switcher | ✅ | |
+| Outlet management UI | ⬜ | Nav entry exists, no page yet. |
+
+### Phase 2 – Master data & purchasing
+| Item | Status | Notes |
+| --- | --- | --- |
+| Suppliers, categories, units, inventory items | ✅ | |
+| Chicken purchase, cutting template, processing | ✅ | 0020 binds `created_by`/`processed_by` to `auth.uid()` and checks location access. |
+| Other purchases | ✅ | 0019: server-side unit conversion, header cost allocation, payments recorded. |
+| Purchase history | ✅ | |
+| Unit conversion management UI | ⬜ | Conversions currently come from the seed only. |
+| Supplier payments for unpaid purchases | ⬜ | `purchase_payments` is written at creation only. |
+
+### Phase 3 – Inventory
+| Item | Status | Notes |
+| --- | --- | --- |
+| Stock transfer (create / dispatch / receive / cancel) | ✅ | 0017 + UI. |
+| Stok Ayam / Stok Bahan Baku pages | ⬜ | Read `inventory_balances` + `v_low_stock`. |
+| Stock opname UI | ⬜ | `approve_stock_opname(opname_id)` is hardened (0020); still needs a create/submit RPC and UI. |
+| Waste recording UI + RPC | ⬜ | Table exists; needs a `record_waste` RPC (movement + waste row). |
+| Mutasi Stok (movement ledger) page | ⬜ | |
+
+### Phase 4 – Products & POS
+| Item | Status | Notes |
+| --- | --- | --- |
+| Products (variants, outlet availability/prices, est. HPP) | ✅ | 0019 `save_product`, `product_cost_estimates`. |
+| Recipes per product/variant | ✅ | 0019 `save_product_recipe`. |
+| POS: grid, cart (Zustand, persisted per outlet), variants, availability, payment, idempotent checkout | ✅ | 0017 hardened `checkout_sale`, `pos_product_availability`. |
+| Thermal receipt 58/80 mm | ✅ | Browser print from the payment dialog. |
+| Sales history + reprint | ⬜ | Nav entry `/sales/history`; `loadReceipt()` in `features/pos/actions.ts` is reusable for reprint. |
+| Cashier shifts (open/close, reconciliation) | ⬜ | `checkout_sale` already accepts and validates `shift_id`. |
+| Hold/resume orders | ⬜ | `held_orders` table exists. |
+| Refund/void approval UI | ⬜ | Since 0020 `process_sale_refund` must be called by the approving owner/admin (approver = `auth.uid()`). A cashier request → manager approval flow still has to be built. |
+
+### Phase 5 – Finance & reports
+Expenses, dashboard, reports, exports: ⬜. Report RPCs from 0014 exist. The cash-flow report
+must also include `purchase_payments`; `cash_movements` currently records only the cash drawer
+(cash sales and refunds).
+
+### Phase 6 – Production readiness
+| Item | Status |
+| --- | --- |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation) | ✅ 34 tests |
+| Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
+| UI/e2e tests, README, deployment docs | ⬜ |
+
+## Known data issue in the existing demo database
+
+The two demo transfers created before 0017 arrived with `unit_cost = 0`, because the old
+dispatch never snapshotted cost. The affected outlet balances therefore carry `average_unit_cost = 0`
+(and the two demo sales HPP 0). Re-seeding a fresh database fixes it. On the current one it
+would need a one-off correcting adjustment.
