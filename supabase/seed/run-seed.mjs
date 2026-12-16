@@ -464,6 +464,13 @@ async function main() {
   // A few sample sales as each cashier at their own outlet.
   const cashierClient1 = createClient(url, anonKey);
   await cashierClient1.auth.signInWithPassword({ email: "kasir1@ayampenyet.demo", password: "DemoKasir123!" });
+  {
+    const { error } = await cashierClient1.rpc("open_cashier_shift", { p_outlet_id: outlet1.id, p_opening_cash: 200000 });
+    if (error && !/belum ditutup/.test(error.message)) {
+      console.error("FAILED: open shift (kasir 1)", error);
+      process.exit(1);
+    }
+  }
 
   const { data: sale1, error: sale1Err } = await cashierClient1.rpc("checkout_sale", {
     p_payload: {
@@ -487,6 +494,13 @@ async function main() {
 
   const cashierClient2 = createClient(url, anonKey);
   await cashierClient2.auth.signInWithPassword({ email: "kasir2@ayampenyet.demo", password: "DemoKasir123!" });
+  {
+    const { error } = await cashierClient2.rpc("open_cashier_shift", { p_outlet_id: outlet2.id, p_opening_cash: 200000 });
+    if (error && !/belum ditutup/.test(error.message)) {
+      console.error("FAILED: open shift (kasir 2)", error);
+      process.exit(1);
+    }
+  }
 
   const { data: sale2, error: sale2Err } = await cashierClient2.rpc("checkout_sale", {
     p_payload: {

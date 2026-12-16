@@ -21,6 +21,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { title: "Dashboard", href: "/dashboard", roles: MANAGERS },
       { title: "POS Kasir", href: "/pos", roles: ALL },
       { title: "Riwayat Penjualan", href: "/sales/history", roles: ALL },
+      { title: "Shift Kasir", href: "/sales/shifts", roles: ALL },
     ],
   },
   {

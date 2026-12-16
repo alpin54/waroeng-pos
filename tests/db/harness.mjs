@@ -188,3 +188,9 @@ export async function balance(db, itemId, locationId) {
   )
   return rows[0] ?? { qty: 0, cost: 0 }
 }
+
+// Opens a cashier shift as the given user (checkout requires one).
+export async function openShift(db, userId, outletId, openingCash = 0) {
+  const { r } = await rpc(db, userId, `select open_cashier_shift($1, $2) as r`, [outletId, openingCash])
+  return r.shift_id
+}

@@ -1,8 +1,15 @@
-import { Store } from "lucide-react"
+import { Clock, Store } from "lucide-react"
+import Link from "next/link"
+
+import { Button } from "@/components/ui/button"
 
 import { assertRole, getSessionUser } from "@/lib/auth/session"
 import { createClient } from "@/lib/supabase/server"
+import { one } from "@/lib/utils"
 import { PosScreen } from "@/features/pos/pos-page"
+import { OpenShiftCard } from "@/features/shifts/open-shift-form"
+import { ShiftBar } from "@/features/shifts/shift-bar"
+import type { OpenShiftInfo } from "@/features/shifts/types"
 import type {
   PaymentMethodOption,
   PosAvailability,
@@ -29,6 +36,14 @@ type RawProduct = {
   product_outlets: { outlet_id: string; is_available: boolean }[]
   product_outlet_prices: { outlet_id: string; selling_price: number | string }[]
   product_variants: { id: string; name: string; price_delta: number | string; is_active: boolean }[]
+}
+
+type RawShift = {
+  id: string
+  outlet_id: string
+  opening_cash: number | string
+  opened_at: string
+  outlets: { name: string } | { name: string }[] | null
 }
 
 export default async function PosPage({ searchParams }: { searchParams: Promise<{ outlet?: string }> }) {
@@ -72,7 +87,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
 
   const outlet = outlets.find((o) => o.id === requestedOutlet) ?? outlets[0]
 
-  const [productsRes, categoriesRes, methodsRes, availabilityRes, shiftRes] = await Promise.all([
+  const [productsRes, categoriesRes, methodsRes, availabilityRes, shiftRes, settingRes] = await Promise.all([
     supabase
       .from("products")
       .select(
@@ -86,15 +101,14 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
     supabase.from("categories").select("id, name").eq("is_active", true).order("sort_order").order("name"),
     supabase.from("payment_methods").select("code, name, type").eq("is_active", true).order("sort_order"),
     supabase.rpc("pos_product_availability", { p_outlet_id: outlet.id }),
+    // At most one open shift per user (unique index), at any outlet.
     supabase
       .from("cashier_shifts")
-      .select("id")
-      .eq("outlet_id", outlet.id)
+      .select("id, outlet_id, opening_cash, opened_at, outlets(name)")
       .eq("cashier_id", session.id)
       .eq("status", "open")
-      .order("opened_at", { ascending: false })
-      .limit(1)
       .maybeSingle(),
+    supabase.from("app_settings").select("value").eq("key", "pos.require_open_shift").maybeSingle(),
   ])
 
   const products: PosProduct[] = ((productsRes.data ?? []) as RawProduct[])
@@ -137,22 +151,71 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
 
   const paymentMethods = (methodsRes.data?.length ? methodsRes.data : DEFAULT_PAYMENT_METHODS) as PaymentMethodOption[]
 
+  const shiftRow = shiftRes.data as RawShift | null
+  const shift: OpenShiftInfo | null = shiftRow
+    ? {
+        id: shiftRow.id,
+        outletId: shiftRow.outlet_id,
+        outletName: one(shiftRow.outlets)?.name ?? "",
+        openingCash: Number(shiftRow.opening_cash),
+        openedAt: shiftRow.opened_at,
+      }
+    : null
+  const requireShift = settingRes.data?.value !== false
+  const shiftHere = shift?.outletId === outlet.id ? shift : null
+  const shiftElsewhere = shift && !shiftHere ? shift : null
+
+  let gate: React.ReactNode = null
+  if (shiftElsewhere) {
+    const canSwitch = outlets.some((o) => o.id === shiftElsewhere.outletId)
+    gate = (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-lg border p-6 text-center">
+        <Clock className="size-8 text-muted-foreground" aria-hidden />
+        <p className="text-sm">
+          Shift Anda masih terbuka di <span className="font-medium">{shiftElsewhere.outletName}</span>. Tutup shift
+          tersebut sebelum bertransaksi di {outlet.name}.
+        </p>
+        {canSwitch ? (
+          <Button asChild variant="outline">
+            <Link href={`/pos?outlet=${shiftElsewhere.outletId}`}>Ke {shiftElsewhere.outletName}</Link>
+          </Button>
+        ) : null}
+      </div>
+    )
+  } else if (!shiftHere && requireShift) {
+    gate = <OpenShiftCard outletId={outlet.id} outletName={outlet.name} />
+  }
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold tracking-tight">POS Kasir</h1>
-        <p className="text-sm text-muted-foreground">{outlet.name}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-xl font-semibold tracking-tight">POS Kasir</h1>
+          <p className="text-sm text-muted-foreground">{outlet.name}</p>
+        </div>
+        {shiftHere ? <ShiftBar shift={shiftHere} /> : null}
       </div>
-      <PosScreen
-        key={outlet.id}
-        outlet={outlet}
-        outlets={outlets}
-        products={products}
-        categories={categories}
-        availability={availability}
-        paymentMethods={paymentMethods}
-        shiftId={shiftRes.data?.id ?? null}
-      />
+      {gate && outlets.length > 1 ? (
+        <div className="flex flex-wrap gap-2" aria-label="Pilih outlet">
+          {outlets.map((o) => (
+            <Button key={o.id} asChild size="sm" variant={o.id === outlet.id ? "default" : "outline"}>
+              <Link href={`/pos?outlet=${o.id}`}>{o.name}</Link>
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {gate ?? (
+        <PosScreen
+          key={outlet.id}
+          outlet={outlet}
+          outlets={outlets}
+          products={products}
+          categories={categories}
+          availability={availability}
+          paymentMethods={paymentMethods}
+          shiftId={shiftHere?.id ?? null}
+        />
+      )}
     </div>
   )
 }

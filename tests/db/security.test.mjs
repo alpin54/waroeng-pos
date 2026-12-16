@@ -2,13 +2,14 @@ import { after, before, describe, test } from "node:test"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 
-import { asUser, balance, createDb, ids, openingBalance, rpc } from "./harness.mjs"
+import { asUser, balance, createDb, ids, openShift, openingBalance, rpc } from "./harness.mjs"
 
 let db
 let sale
 
 before(async () => {
   db = await createDb()
+  await openShift(db, ids.cashier1, ids.outlet1)
   await openingBalance(db, ids.dada, ids.loc1, 10, 2000)
   await openingBalance(db, ids.beras, ids.loc1, 1000, 12)
   sale = (

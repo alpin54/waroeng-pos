@@ -75,7 +75,7 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | POS: grid, cart (Zustand, persisted per outlet), variants, availability, payment, idempotent checkout | ✅ | 0017 hardened `checkout_sale`, `pos_product_availability`. |
 | Thermal receipt 58/80 mm | ✅ | Browser print from the payment dialog. |
 | Sales history + reprint | ✅ | 0021: `sales_history_summary`, `log_receipt_reprint` (audited, copies marked “CETAK ULANG #n”), `v_staff_names`. Server-side filters (Jakarta date range, outlet, status, payment, invoice search) and pagination. |
-| Cashier shifts (open/close, reconciliation) | ⬜ | `checkout_sale` already accepts and validates `shift_id`. |
+| Cashier shifts (open/close, reconciliation) | ✅ | 0022: `open_cashier_shift`, `close_cashier_shift` (expected cash = opening + cash sales − cash refunds, computed in DB; a difference requires a note; snapshot in `close_summary`), `cashier_shift_summary` (cashiers count blind while open). Direct writes revoked. `checkout_sale` requires an open shift (`app_settings.pos.require_open_shift`, default on). POS shift gate + /sales/shifts. |
 | Hold/resume orders | ⬜ | `held_orders` table exists. |
 | Refund/void approval UI | ⬜ | Since 0020 `process_sale_refund` must be called by the approving owner/admin (approver = `auth.uid()`). A cashier request → manager approval flow still has to be built. |
 
@@ -87,7 +87,7 @@ must also include `purchase_payments`; `cash_movements` currently records only t
 ### Phase 6 – Production readiness
 | Item | Status |
 | --- | --- |
-| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation) | ✅ 38 tests |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts) | ✅ 47 tests |
 | Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
 | UI/e2e tests, README, deployment docs | ⬜ |
 

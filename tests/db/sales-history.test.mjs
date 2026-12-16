@@ -2,7 +2,7 @@ import { after, before, describe, test } from "node:test"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 
-import { asUser, createDb, ids, openingBalance, rpc } from "./harness.mjs"
+import { asUser, createDb, ids, openShift, openingBalance, rpc } from "./harness.mjs"
 
 let db
 const sales = []
@@ -26,6 +26,8 @@ async function sell(cashier, outlet, payments, extra = {}) {
 
 before(async () => {
   db = await createDb()
+  await openShift(db, ids.cashier1, ids.outlet1)
+  await openShift(db, ids.cashier2, ids.outlet2)
   for (const loc of [ids.loc1, ids.loc2]) {
     await openingBalance(db, ids.dada, loc, 20, 2000)
     await openingBalance(db, ids.beras, loc, 5000, 12)
