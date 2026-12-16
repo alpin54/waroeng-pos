@@ -80,20 +80,28 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Refund/void approval workflow | ✅ | 0023: `request_sale_refund` (any staff with outlet access; quantities reserved while pending; amounts computed server-side as a share of what was paid, rounding absorbed by the completing approval), `approve_sale_refund` / `reject_sale_refund` (owner/admin with outlet access), `process_sale_refund` = manager request+approve. Refund method must be one of the sale's payment methods; only cash refunds create a cash movement, paid from the requester's (else approver's) open shift. Void = whole sale, no prior refunds → status `void`. UI: refund dialog in the sale detail sheet, approve/reject there and on /sales/refunds. |
 
 ### Phase 5 – Finance & reports
-Expenses, dashboard, reports, exports: ⬜. Report RPCs from 0014 exist. The cash-flow report
-must also include `purchase_payments`; `cash_movements` currently records only the cash drawer
-(cash sales and refunds).
+| Item | Status | Notes |
+| --- | --- | --- |
+| Expenses | ✅ | 0025: default categories from the spec; `create_expense` (idempotent, owner/admin, central = no outlet, admin limited to assigned outlets, no future dates), `update_expense_details` (category/description/reference/notes only, audited), `void_expense` (reason required, final). Amount/date/location/method are never edited: void and re-enter. Cash-paid expenses write a `cash_movements` 'out' row; void writes the reversing 'in'. `expense_summary` for the page. Direct writes revoked; categories can't be deleted. UI: /expenses with filters, summary cards, create/edit/void dialogs and category management. Attachments not yet (no storage bucket configured; same gap as purchase invoices). |
+| Dashboard, reports, exports | ⬜ | Report RPCs from 0014 exist but need the rebuild below. |
 
-Must fix in the reports phase: `financial_summary` (0014) takes gross sales only from
-`completed`/`partially_refunded` sales but subtracts refunds of all sales, so fully refunded
-and voided sales are deducted twice. It also counts refunds by `approved_at` without checking
-`status = 'approved'`, and leaves restocked COGS in place. `sales_history_summary` was
-corrected in 0023 and is the reference.
+The cash-flow report must also include `purchase_payments` and non-cash methods; `cash_movements`
+records only the cash drawer (cash sales, cash refunds, cash expenses).
+
+Must fix in the reports phase (0014 `dashboard_summary` and `financial_report`):
+- They sum `expenses` without `status = 'posted'`, so voided expenses are still counted.
+- They group by `sold_at::date` / `approved_at::date`, i.e. UTC days, not Asia/Jakarta days.
+- An admin with `p_outlet_id = null` sees every outlet, not only assigned ones.
+- `financial_report` takes gross sales only from
+  `completed`/`partially_refunded` sales but subtracts refunds of all sales, so fully refunded
+  and voided sales are deducted twice. It also counts refunds by `approved_at` without checking
+  `status = 'approved'`, and leaves restocked COGS in place. `sales_history_summary` was
+  corrected in 0023 and is the reference.
 
 ### Phase 6 – Production readiness
 | Item | Status |
 | --- | --- |
-| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders) | ✅ 64 tests |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses) | ✅ 73 tests |
 | Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
 | UI/e2e tests, README, deployment docs | ⬜ |
 
