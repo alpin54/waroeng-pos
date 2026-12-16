@@ -124,7 +124,8 @@ export async function loadReceipt(saleId: string): Promise<ReceiptData | null> {
   if (error || !data) return null
   const sale = data as RawSale
 
-  const { data: cashier } = await supabase.from("profiles").select("full_name").eq("id", sale.cashier_id).maybeSingle()
+  // v_staff_names: cashiers may not read other profiles, but receipts need the name.
+  const { data: cashier } = await supabase.from("v_staff_names").select("full_name").eq("id", sale.cashier_id).maybeSingle()
   const outlet = one(sale.outlets)
 
   return {

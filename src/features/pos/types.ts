@@ -56,6 +56,10 @@ export type ReceiptData = {
   cashReceived: number | null
   change: number | null
   footer: string | null
+  /** e.g. "CETAK ULANG #2"; printed at the top of reprinted copies */
+  copyLabel?: string | null
+  /** e.g. "DIREFUND" for refunded/void sales */
+  statusLabel?: string | null
 }
 
 export const ORDER_TYPE_LABELS: Record<OrderType, string> = {

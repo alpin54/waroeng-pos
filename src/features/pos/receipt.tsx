@@ -31,6 +31,7 @@ export function Receipt({ data, width }: { data: ReceiptData; width: PaperWidth 
       }}
     >
       <div className="text-center">
+        {data.copyLabel ? <p className="mb-1 font-bold">*** {data.copyLabel} ***</p> : null}
         <p className="text-[1.25em] font-bold">{data.restaurantName}</p>
         <p className="font-bold">{data.outletName}</p>
         {data.outletAddress ? <p>{data.outletAddress}</p> : null}
@@ -65,6 +66,7 @@ export function Receipt({ data, width }: { data: ReceiptData; width: PaperWidth 
       ))}
       {data.cashReceived !== null ? <Row label="Tunai Diterima" value={rp(data.cashReceived)} /> : null}
       {data.change !== null ? <Row label="Kembalian" value={rp(data.change)} strong /> : null}
+      {data.statusLabel ? <p className="mt-1.5 text-center font-bold">*** {data.statusLabel} ***</p> : null}
       <hr className="my-1.5 border-dashed border-black" />
       <p className="text-center whitespace-pre-line">{data.footer || "Terima kasih atas kunjungan Anda!"}</p>
     </div>

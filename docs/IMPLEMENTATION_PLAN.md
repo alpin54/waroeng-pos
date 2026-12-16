@@ -74,7 +74,7 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Recipes per product/variant | ✅ | 0019 `save_product_recipe`. |
 | POS: grid, cart (Zustand, persisted per outlet), variants, availability, payment, idempotent checkout | ✅ | 0017 hardened `checkout_sale`, `pos_product_availability`. |
 | Thermal receipt 58/80 mm | ✅ | Browser print from the payment dialog. |
-| Sales history + reprint | ⬜ | Nav entry `/sales/history`; `loadReceipt()` in `features/pos/actions.ts` is reusable for reprint. |
+| Sales history + reprint | ✅ | 0021: `sales_history_summary`, `log_receipt_reprint` (audited, copies marked “CETAK ULANG #n”), `v_staff_names`. Server-side filters (Jakarta date range, outlet, status, payment, invoice search) and pagination. |
 | Cashier shifts (open/close, reconciliation) | ⬜ | `checkout_sale` already accepts and validates `shift_id`. |
 | Hold/resume orders | ⬜ | `held_orders` table exists. |
 | Refund/void approval UI | ⬜ | Since 0020 `process_sale_refund` must be called by the approving owner/admin (approver = `auth.uid()`). A cashier request → manager approval flow still has to be built. |
@@ -87,7 +87,7 @@ must also include `purchase_payments`; `cash_movements` currently records only t
 ### Phase 6 – Production readiness
 | Item | Status |
 | --- | --- |
-| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation) | ✅ 34 tests |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation) | ✅ 38 tests |
 | Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
 | UI/e2e tests, README, deployment docs | ⬜ |
 
