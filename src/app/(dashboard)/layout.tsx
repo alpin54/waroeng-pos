@@ -21,10 +21,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <SidebarProvider>
-      <AppSidebar role={session.profile.role} />
+      <div className="contents print:hidden">
+        <AppSidebar role={session.profile.role} />
+      </div>
       <SidebarInset>
-        <AppHeader fullName={session.profile.full_name} role={session.profile.role} outlets={outlets ?? []} />
-        <main className="flex-1 overflow-auto p-4 md:p-6">{children}</main>
+        <div className="contents print:hidden">
+          <AppHeader fullName={session.profile.full_name} role={session.profile.role} outlets={outlets ?? []} />
+        </div>
+        <main className="flex-1 overflow-auto p-4 md:p-6 print:overflow-visible print:p-0">{children}</main>
       </SidebarInset>
     </SidebarProvider>
   )

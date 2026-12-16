@@ -47,3 +47,23 @@ export function rangePresets(): { label: string; range: DayRange }[] {
     { label: "Bulan ini", range: { from: monthStart, to: today } },
   ]
 }
+
+/** Presets for the dashboard and reports (weeks start on Monday). */
+export function reportPresets(): { label: string; range: DayRange }[] {
+  const today = jakartaDay()
+  // Weekday of the Jakarta calendar date (0 = Sunday).
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay()
+  const sinceMonday = (weekday + 6) % 7
+  return [
+    { label: "Hari ini", range: { from: today, to: today } },
+    { label: "Kemarin", range: { from: jakartaDay(-1), to: jakartaDay(-1) } },
+    { label: "Minggu ini", range: { from: jakartaDay(-sinceMonday), to: today } },
+    { label: "Bulan ini", range: { from: `${today.slice(0, 8)}01`, to: today } },
+    { label: "Tahun ini", range: { from: `${today.slice(0, 5)}01-01`, to: today } },
+  ]
+}
+
+/** Number of days in an inclusive range. */
+export function rangeLength({ from, to }: DayRange) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
+}

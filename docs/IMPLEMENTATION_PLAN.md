@@ -83,25 +83,15 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Item | Status | Notes |
 | --- | --- | --- |
 | Expenses | ✅ | 0025: default categories from the spec; `create_expense` (idempotent, owner/admin, central = no outlet, admin limited to assigned outlets, no future dates), `update_expense_details` (category/description/reference/notes only, audited), `void_expense` (reason required, final). Amount/date/location/method are never edited: void and re-enter. Cash-paid expenses write a `cash_movements` 'out' row; void writes the reversing 'in'. `expense_summary` for the page. Direct writes revoked; categories can't be deleted. UI: /expenses with filters, summary cards, create/edit/void dialogs and category management. Attachments not yet (no storage bucket configured; same gap as purchase invoices). |
-| Dashboard, reports, exports | ⬜ | Report RPCs from 0014 exist but need the rebuild below. |
-
-The cash-flow report must also include `purchase_payments` and non-cash methods; `cash_movements`
-records only the cash drawer (cash sales, cash refunds, cash expenses).
-
-Must fix in the reports phase (0014 `dashboard_summary` and `financial_report`):
-- They sum `expenses` without `status = 'posted'`, so voided expenses are still counted.
-- They group by `sold_at::date` / `approved_at::date`, i.e. UTC days, not Asia/Jakarta days.
-- An admin with `p_outlet_id = null` sees every outlet, not only assigned ones.
-- `financial_report` takes gross sales only from
-  `completed`/`partially_refunded` sales but subtracts refunds of all sales, so fully refunded
-  and voided sales are deducted twice. It also counts refunds by `approved_at` without checking
-  `status = 'approved'`, and leaves restocked COGS in place. `sales_history_summary` was
-  corrected in 0023 and is the reference.
+| Report calculations | ✅ | 0026 replaces the 0014 functions. Jakarta days; owner = all outlets, admin = assigned outlets (+ central for "all"); cashiers denied. `financial_report` (P&L per the spec formulas: void excluded, returns by approval date, restocked cost taken out of COGS, unrestocked void cost + waste + opname/adjustment write-downs + abnormal chicken waste as inventory losses), `report_timeseries` (day/week/month/year), `sales_breakdown` (product/category/outlet/cashier/payment method/order type), `cash_flow_report` (sale payments, refunds, purchase payments, expenses, by method), `chicken_usage_report`, `dashboard_summary`, `dashboard_snapshot` (scoped widgets). `v_low_stock` dropped (ignored admin scope). |
+| Dashboard | ✅ | Period presets (today/yesterday/week/month/year/custom) + outlet filter; 8 summary cards; sales trend, sales vs HPP vs expenses, profit trend, outlet comparison, best sellers, payment methods, chicken part usage; widgets: recent sales/purchases, low stock, chicken stock per location, pending transfers, open shifts. Every chart has a table view; palette validated for CVD/contrast in both themes. |
+| Reports page | ✅ | /reports tabs: Laba Rugi (statement, outlet comparison with central expenses shown separately, expenses by category), Penjualan (breakdown by dimension; daily/weekly/monthly/annual), Arus Kas (by source and method), Ayam (usage). Export to Excel, PDF, CSV and print, from the same table data shown on screen. |
+| Purchasing & inventory reports | ⬜ | Chicken purchases (kg, birds, avg price/kg, avg cost/bird), purchases by supplier/location/payment status, chicken processing (expected vs actual, variance, part cost), stock valuation, movements, transfers, opname, waste, low stock, usage by outlet. |
 
 ### Phase 6 – Production readiness
 | Item | Status |
 | --- | --- |
-| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses) | ✅ 73 tests |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses, reports) | ✅ 85 tests |
 | Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
 | UI/e2e tests, README, deployment docs | ⬜ |
 
