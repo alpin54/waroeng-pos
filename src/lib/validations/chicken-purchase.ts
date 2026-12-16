@@ -10,7 +10,9 @@ export const chickenPurchaseSchema = z.object({
   purchase_price: z.number().min(0),
   additional_costs: z.number().min(0),
   discount: z.number().min(0),
-  payment_status: z.enum(["unpaid", "partial", "paid"]),
+  paid_amount: z.number().min(0, "Jumlah dibayar tidak boleh negatif"),
+  payment_method: z.enum(["cash", "bank_transfer", "qris", "debit", "other"]),
+  payment_reference: z.string().trim().max(100),
   notes: z.string().nullable(),
 })
 export type ChickenPurchaseInput = z.infer<typeof chickenPurchaseSchema>

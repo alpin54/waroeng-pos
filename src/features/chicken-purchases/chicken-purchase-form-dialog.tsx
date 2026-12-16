@@ -32,7 +32,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { CurrencyInput } from "@/components/shared/currency-input"
 import { createClient } from "@/lib/supabase/client"
+import { formatCurrency, todayInJakarta } from "@/lib/utils/format"
 import { chickenPurchaseSchema, type ChickenPurchaseInput } from "@/lib/validations/chicken-purchase"
 
 export type SupplierOption = { id: string; name: string }
@@ -59,7 +61,7 @@ export function ChickenPurchaseFormDialog({
   const form = useForm<ChickenPurchaseInput>({
     resolver: zodResolver(chickenPurchaseSchema),
     defaultValues: {
-      purchase_date: new Date().toISOString().slice(0, 10),
+      purchase_date: todayInJakarta(),
       supplier_id: "",
       receiving_location_id: "",
       total_weight_kg: 0,
@@ -68,7 +70,9 @@ export function ChickenPurchaseFormDialog({
       purchase_price: 0,
       additional_costs: 0,
       discount: 0,
-      payment_status: "unpaid",
+      paid_amount: 0,
+      payment_method: "bank_transfer",
+      payment_reference: "",
       notes: "",
     },
   })
@@ -82,8 +86,13 @@ export function ChickenPurchaseFormDialog({
         : values.purchase_price
   const total = subtotal + (values.additional_costs || 0) - (values.discount || 0)
   const avgCostPerChicken = values.total_chickens > 0 ? total / values.total_chickens : 0
+  const totalDue = Math.round(total * 100) / 100
 
   function onSubmit(values: ChickenPurchaseInput) {
+    if (values.paid_amount > totalDue) {
+      form.setError("paid_amount", { message: "Jumlah dibayar melebihi total pembelian" })
+      return
+    }
     startTransition(async () => {
       const supabase = createClient()
       const { error } = await supabase.rpc("record_chicken_purchase", {
@@ -302,28 +311,94 @@ export function ChickenPurchaseFormDialog({
                 )}
               />
             </div>
-            <FormField
-              control={form.control}
-              name="payment_status"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Status Pembayaran</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
+            <div className="space-y-3 rounded-lg border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">Pembayaran</p>
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={values.paid_amount === 0 ? "default" : "outline"}
+                    onClick={() => form.setValue("paid_amount", 0, { shouldValidate: true })}
+                  >
+                    Belum bayar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={total > 0 && values.paid_amount === totalDue ? "default" : "outline"}
+                    disabled={total <= 0}
+                    onClick={() => form.setValue("paid_amount", totalDue, { shouldValidate: true })}
+                  >
+                    Lunas
+                  </Button>
+                </div>
+              </div>
+              <FormField
+                control={form.control}
+                name="paid_amount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Jumlah dibayar sekarang</FormLabel>
                     <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
+                      <CurrencyInput
+                        value={field.value ? String(Math.round(field.value)) : ""}
+                        onValueChange={(digits) => field.onChange(digits ? Number(digits) : 0)}
+                      />
                     </FormControl>
-                    <SelectContent>
-                      <SelectItem value="unpaid">Belum Dibayar</SelectItem>
-                      <SelectItem value="partial">Dibayar Sebagian</SelectItem>
-                      <SelectItem value="paid">Lunas</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                    <p className="text-xs text-muted-foreground">
+                      {values.paid_amount <= 0
+                        ? "Belum dibayar. Pelunasan dicatat nanti dari Riwayat Pembelian."
+                        : values.paid_amount >= totalDue
+                          ? "Lunas."
+                          : `Dibayar sebagian, sisa ${formatCurrency(total - values.paid_amount)}.`}
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {values.paid_amount > 0 ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField
+                    control={form.control}
+                    name="payment_method"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Metode</FormLabel>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="bank_transfer">Transfer Bank</SelectItem>
+                            <SelectItem value="cash">Tunai</SelectItem>
+                            <SelectItem value="qris">QRIS</SelectItem>
+                            <SelectItem value="debit">Debit</SelectItem>
+                            <SelectItem value="other">Lainnya</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="payment_reference"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>No. referensi</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Opsional" maxLength={100} {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              ) : null}
+            </div>
             <FormField
               control={form.control}
               name="notes"

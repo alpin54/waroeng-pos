@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server"
 import { one } from "@/lib/utils"
 import { formatCurrency, formatDate, formatNumber, formatQuantity } from "@/lib/utils/format"
 import { PAYMENT_STATUS, type PaymentStatus } from "@/features/purchases/constants"
+import { PayPurchaseButton } from "@/features/purchases/pay-purchase-dialog"
 
 type Ref<T> = T | T[] | null
 
@@ -16,6 +17,7 @@ type RawPurchase = {
   is_chicken_purchase: boolean
   total_cost: number | string
   payment_status: PaymentStatus
+  purchase_payments: { amount: number | string }[]
   suppliers: Ref<{ name: string }>
   inventory_locations: Ref<{ name: string }>
   purchase_items: {
@@ -48,7 +50,7 @@ export default async function PurchaseHistoryPage() {
     .from("purchases")
     .select(
       `id, invoice_number, purchase_date, is_chicken_purchase, total_cost, payment_status,
-       suppliers(name), inventory_locations(name),
+       purchase_payments(amount), suppliers(name), inventory_locations(name),
        purchase_items(id, purchase_quantity, inventory_items(name), units(code)),
        chicken_purchase_details(total_chickens, total_weight_kg, remaining_chickens, status)`
     )
@@ -96,6 +98,8 @@ export default async function PurchaseHistoryPage() {
                 rows.map((p) => {
                   const chicken = one(p.chicken_purchase_details)
                   const status = PAYMENT_STATUS[p.payment_status]
+                  const paid = p.purchase_payments.reduce((sum, x) => sum + Number(x.amount), 0)
+                  const outstanding = Math.max(0, Math.round((Number(p.total_cost) - paid) * 100) / 100)
                   return (
                     <TableRow key={p.id}>
                       <TableCell className="font-mono text-xs">{p.invoice_number}</TableCell>
@@ -136,7 +140,24 @@ export default async function PurchaseHistoryPage() {
                         {formatCurrency(p.total_cost)}
                       </TableCell>
                       <TableCell>
-                        <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                        <div className="flex items-center gap-2">
+                          <div>
+                            <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                            {outstanding > 0 && paid > 0 ? (
+                              <p className="mt-1 text-xs whitespace-nowrap text-muted-foreground">
+                                sisa {formatCurrency(outstanding)}
+                              </p>
+                            ) : null}
+                          </div>
+                          {outstanding > 0 ? (
+                            <PayPurchaseButton
+                              purchaseId={p.id}
+                              invoiceNumber={p.invoice_number}
+                              purchaseDate={p.purchase_date}
+                              outstanding={outstanding}
+                            />
+                          ) : null}
+                        </div>
                       </TableCell>
                     </TableRow>
                   )
