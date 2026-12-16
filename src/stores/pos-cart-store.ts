@@ -37,6 +37,8 @@ type CartActions = {
   setDiscount: (value: number) => void
   /** Empties the cart and starts a new order (new idempotency key). */
   clear: () => void
+  /** Replaces the cart with a resumed held order (new idempotency key). */
+  load: (order: Pick<CartState, "lines" | "orderType" | "tableNumber" | "orderNotes" | "discount">) => void
 }
 
 const newKey = () => crypto.randomUUID()
@@ -84,6 +86,7 @@ export const usePosCart = create<CartState & CartActions>()(
       setOrderNotes: (orderNotes) => set({ orderNotes }),
       setDiscount: (discount) => set({ discount: Number.isFinite(discount) && discount > 0 ? Math.round(discount) : 0 }),
       clear: () => set({ ...EMPTY, checkoutKey: newKey() }),
+      load: (order) => set({ ...EMPTY, ...order, checkoutKey: newKey() }),
     }),
     // Rehydrated manually after mount (see PosScreen) to avoid SSR hydration mismatches.
     { name: "ayam-penyet-pos-cart", skipHydration: true }

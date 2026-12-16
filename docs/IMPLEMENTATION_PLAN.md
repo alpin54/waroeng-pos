@@ -76,7 +76,7 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Thermal receipt 58/80 mm | ✅ | Browser print from the payment dialog. |
 | Sales history + reprint | ✅ | 0021: `sales_history_summary`, `log_receipt_reprint` (audited, copies marked “CETAK ULANG #n”), `v_staff_names`. Server-side filters (Jakarta date range, outlet, status, payment, invoice search) and pagination. |
 | Cashier shifts (open/close, reconciliation) | ✅ | 0022: `open_cashier_shift`, `close_cashier_shift` (expected cash = opening + cash sales − cash refunds, computed in DB; a difference requires a note; snapshot in `close_summary`), `cashier_shift_summary` (cashiers count blind while open). Direct writes revoked. `checkout_sale` requires an open shift (`app_settings.pos.require_open_shift`, default on). POS shift gate + /sales/shifts. |
-| Hold/resume orders | ⬜ | `held_orders` table exists. |
+| Hold/resume orders | ✅ | Migration 0024: `hold_pos_order` (idempotent on client id, snapshot validated against active products/variants, prices not stored, per-outlet cap `pos.max_held_orders`), `resume_held_order` (row lock, resumable once, by any user of the outlet), `cancel_held_order` (audited). Direct writes revoked. POS: "Tahan" in the cart, "Ditahan" sheet; resumed orders are repriced from the current catalogue and unavailable items are reported. |
 | Refund/void approval workflow | ✅ | 0023: `request_sale_refund` (any staff with outlet access; quantities reserved while pending; amounts computed server-side as a share of what was paid, rounding absorbed by the completing approval), `approve_sale_refund` / `reject_sale_refund` (owner/admin with outlet access), `process_sale_refund` = manager request+approve. Refund method must be one of the sale's payment methods; only cash refunds create a cash movement, paid from the requester's (else approver's) open shift. Void = whole sale, no prior refunds → status `void`. UI: refund dialog in the sale detail sheet, approve/reject there and on /sales/refunds. |
 
 ### Phase 5 – Finance & reports
@@ -93,7 +93,7 @@ corrected in 0023 and is the reference.
 ### Phase 6 – Production readiness
 | Item | Status |
 | --- | --- |
-| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow) | ✅ 56 tests |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders) | ✅ 64 tests |
 | Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
 | UI/e2e tests, README, deployment docs | ⬜ |
 

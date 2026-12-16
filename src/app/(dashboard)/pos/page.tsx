@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/button"
 import { assertRole, getSessionUser } from "@/lib/auth/session"
 import { createClient } from "@/lib/supabase/server"
 import { one } from "@/lib/utils"
+import { parseHeldCart } from "@/features/pos/held-order-utils"
 import { PosScreen } from "@/features/pos/pos-page"
 import { OpenShiftCard } from "@/features/shifts/open-shift-form"
 import { ShiftBar } from "@/features/shifts/shift-bar"
 import type { OpenShiftInfo } from "@/features/shifts/types"
 import type {
+  HeldOrderSummary,
   PaymentMethodOption,
   PosAvailability,
   PosCategory,
@@ -36,6 +38,17 @@ type RawProduct = {
   product_outlets: { outlet_id: string; is_available: boolean }[]
   product_outlet_prices: { outlet_id: string; selling_price: number | string }[]
   product_variants: { id: string; name: string; price_delta: number | string; is_active: boolean }[]
+}
+
+type RawHeldOrder = {
+  id: string
+  label: string | null
+  order_type: OrderType
+  table_number: string | null
+  item_count: number
+  cashier_id: string
+  created_at: string
+  cart_snapshot: unknown
 }
 
 type RawShift = {
@@ -87,7 +100,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
 
   const outlet = outlets.find((o) => o.id === requestedOutlet) ?? outlets[0]
 
-  const [productsRes, categoriesRes, methodsRes, availabilityRes, shiftRes, settingRes] = await Promise.all([
+  const [productsRes, categoriesRes, methodsRes, availabilityRes, shiftRes, settingRes, heldRes] = await Promise.all([
     supabase
       .from("products")
       .select(
@@ -109,6 +122,13 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
       .eq("status", "open")
       .maybeSingle(),
     supabase.from("app_settings").select("value").eq("key", "pos.require_open_shift").maybeSingle(),
+    supabase
+      .from("held_orders")
+      .select("id, label, order_type, table_number, item_count, cashier_id, created_at, cart_snapshot")
+      .eq("outlet_id", outlet.id)
+      .eq("status", "held")
+      .order("created_at")
+      .limit(100),
   ])
 
   const products: PosProduct[] = ((productsRes.data ?? []) as RawProduct[])
@@ -150,6 +170,25 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
   }
 
   const paymentMethods = (methodsRes.data?.length ? methodsRes.data : DEFAULT_PAYMENT_METHODS) as PaymentMethodOption[]
+
+  const heldRows = (heldRes.data ?? []) as RawHeldOrder[]
+  const heldNames = new Map<string, string>()
+  const otherHolders = [...new Set(heldRows.map((h) => h.cashier_id))].filter((id) => id !== session.id)
+  if (otherHolders.length) {
+    const { data: names } = await supabase.from("v_staff_names").select("id, full_name").in("id", otherHolders)
+    for (const n of names ?? []) heldNames.set(n.id, n.full_name)
+  }
+  const heldOrders: HeldOrderSummary[] = heldRows.map((h) => ({
+    id: h.id,
+    label: h.label,
+    orderType: h.order_type,
+    tableNumber: h.table_number,
+    itemCount: h.item_count,
+    heldBy: heldNames.get(h.cashier_id) ?? "-",
+    heldByMe: h.cashier_id === session.id,
+    heldAt: h.created_at,
+    ...parseHeldCart(h.cart_snapshot),
+  }))
 
   const shiftRow = shiftRes.data as RawShift | null
   const shift: OpenShiftInfo | null = shiftRow
@@ -214,6 +253,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
           availability={availability}
           paymentMethods={paymentMethods}
           shiftId={shiftHere?.id ?? null}
+          heldOrders={heldOrders}
         />
       )}
     </div>

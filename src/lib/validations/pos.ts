@@ -34,3 +34,26 @@ export const checkoutSchema = z
   })
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>
+
+export const holdOrderSchema = z.object({
+  id: z.string().uuid(),
+  outlet_id: z.string().uuid(),
+  order_type: z.enum(ORDER_TYPES),
+  table_number: z.string().trim().max(20),
+  label: z.string().trim().max(60, "Nama/keterangan maksimal 60 karakter"),
+  order_notes: z.string().trim().max(300),
+  discount: z.number().int().min(0, "Diskon tidak boleh negatif"),
+  lines: z
+    .array(
+      z.object({
+        product_id: z.string().uuid(),
+        variant_id: z.string().uuid().nullable(),
+        quantity: z.number().int().positive().max(999),
+        notes: z.string().trim().max(200),
+      })
+    )
+    .min(1, "Pesanan masih kosong")
+    .max(100),
+})
+
+export type HoldOrderInput = z.infer<typeof holdOrderSchema>

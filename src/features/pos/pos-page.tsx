@@ -1,6 +1,6 @@
 "use client"
 
-import { Minus, Plus, Search, ShoppingCart, StickyNote, Trash2, UtensilsCrossed } from "lucide-react"
+import { Minus, Pause, Plus, Search, ShoppingCart, StickyNote, Trash2, UtensilsCrossed } from "lucide-react"
 import Image from "next/image"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
@@ -19,9 +19,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { cn } from "@/lib/utils"
 import { formatCurrency } from "@/lib/utils/format"
 import { cartTotals, lineKey, usePosCart, type OrderType } from "@/stores/pos-cart-store"
+import { HeldOrdersSheet, HoldOrderDialog } from "./held-orders"
 import { PaymentDialog } from "./payment-dialog"
 import {
   ORDER_TYPE_LABELS,
+  type HeldOrderSummary,
   type PaymentMethodOption,
   type PosAvailability,
   type PosCategory,
@@ -37,9 +39,19 @@ type Props = {
   availability: PosAvailability
   paymentMethods: PaymentMethodOption[]
   shiftId: string | null
+  heldOrders: HeldOrderSummary[]
 }
 
-export function PosScreen({ outlet, outlets, products, categories, availability, paymentMethods, shiftId }: Props) {
+export function PosScreen({
+  outlet,
+  outlets,
+  products,
+  categories,
+  availability,
+  paymentMethods,
+  shiftId,
+  heldOrders,
+}: Props) {
   const router = useRouter()
   const pathname = usePathname()
   const cart = usePosCart()
@@ -49,6 +61,8 @@ export function PosScreen({ outlet, outlets, products, categories, availability,
   const [variantProduct, setVariantProduct] = useState<PosProduct | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
   const [paying, setPaying] = useState(false)
+  const [holding, setHolding] = useState(false)
+  const [heldOpen, setHeldOpen] = useState(false)
 
   // Restore a persisted cart only on the client, then scope it to this outlet.
   useEffect(() => {
@@ -101,6 +115,10 @@ export function PosScreen({ outlet, outlets, products, categories, availability,
         setCartOpen(false)
         setPaying(true)
       }}
+      onHold={() => {
+        setCartOpen(false)
+        setHolding(true)
+      }}
     />
   )
 
@@ -120,6 +138,15 @@ export function PosScreen({ outlet, outlets, products, categories, availability,
               aria-label="Cari produk"
             />
           </div>
+          <Button variant="outline" className="h-11" onClick={() => setHeldOpen(true)}>
+            <Pause className="size-4" aria-hidden />
+            Ditahan
+            {heldOrders.length > 0 ? (
+              <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
+                {heldOrders.length}
+              </span>
+            ) : null}
+          </Button>
           {outlets.length > 1 ? (
             <Select value={outlet.id} onValueChange={(id) => router.push(`${pathname}?outlet=${id}`)}>
               <SelectTrigger className="h-11 sm:w-56" aria-label="Outlet">
@@ -262,6 +289,20 @@ export function PosScreen({ outlet, outlets, products, categories, availability,
         }}
       />
 
+      <HoldOrderDialog
+        open={holding}
+        onOpenChange={setHolding}
+        outletId={outlet.id}
+        onHeld={() => router.refresh()}
+      />
+      <HeldOrdersSheet
+        open={heldOpen}
+        onOpenChange={setHeldOpen}
+        orders={heldOrders}
+        products={products}
+        onChanged={() => router.refresh()}
+      />
+
       <PaymentDialog
         open={paying}
         onOpenChange={(open) => {
@@ -280,10 +321,12 @@ function CartPanel({
   hydrated,
   remaining,
   onPay,
+  onHold,
 }: {
   hydrated: boolean
   remaining: (productId: string, variantId: string | null) => number | null
   onPay: () => void
+  onHold: () => void
 }) {
   const cart = usePosCart()
   const [notesFor, setNotesFor] = useState<string | null>(null)
@@ -302,9 +345,15 @@ function CartPanel({
             Pesanan
           </h2>
           {cart.lines.length > 0 ? (
-            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => cart.clear()}>
-              Kosongkan
-            </Button>
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" onClick={onHold}>
+                <Pause className="size-4" aria-hidden />
+                Tahan
+              </Button>
+              <Button variant="ghost" size="sm" className="text-destructive" onClick={() => cart.clear()}>
+                Kosongkan
+              </Button>
+            </div>
           ) : null}
         </div>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="radiogroup" aria-label="Tipe pesanan">

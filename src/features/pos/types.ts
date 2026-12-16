@@ -75,3 +75,27 @@ export const PAYMENT_TYPE_LABELS: Record<PaymentMethodOption["type"], string> = 
   debit: "Debit",
   other: "Lainnya",
 }
+
+export type HeldOrderLine = {
+  productId: string
+  variantId: string | null
+  name: string
+  quantity: number
+  notes: string
+}
+
+export type HeldOrderSummary = {
+  id: string
+  label: string | null
+  orderType: OrderType
+  tableNumber: string | null
+  itemCount: number
+  heldBy: string
+  heldByMe: boolean
+  heldAt: string
+  lines: HeldOrderLine[]
+  orderNotes: string
+  discount: number
+}
+
+export type ResumedOrder = Omit<HeldOrderSummary, "heldBy" | "heldByMe" | "heldAt" | "itemCount">
