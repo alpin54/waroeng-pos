@@ -77,17 +77,23 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Sales history + reprint | ✅ | 0021: `sales_history_summary`, `log_receipt_reprint` (audited, copies marked “CETAK ULANG #n”), `v_staff_names`. Server-side filters (Jakarta date range, outlet, status, payment, invoice search) and pagination. |
 | Cashier shifts (open/close, reconciliation) | ✅ | 0022: `open_cashier_shift`, `close_cashier_shift` (expected cash = opening + cash sales − cash refunds, computed in DB; a difference requires a note; snapshot in `close_summary`), `cashier_shift_summary` (cashiers count blind while open). Direct writes revoked. `checkout_sale` requires an open shift (`app_settings.pos.require_open_shift`, default on). POS shift gate + /sales/shifts. |
 | Hold/resume orders | ⬜ | `held_orders` table exists. |
-| Refund/void approval UI | ⬜ | Since 0020 `process_sale_refund` must be called by the approving owner/admin (approver = `auth.uid()`). A cashier request → manager approval flow still has to be built. |
+| Refund/void approval workflow | ✅ | 0023: `request_sale_refund` (any staff with outlet access; quantities reserved while pending; amounts computed server-side as a share of what was paid, rounding absorbed by the completing approval), `approve_sale_refund` / `reject_sale_refund` (owner/admin with outlet access), `process_sale_refund` = manager request+approve. Refund method must be one of the sale's payment methods; only cash refunds create a cash movement, paid from the requester's (else approver's) open shift. Void = whole sale, no prior refunds → status `void`. UI: refund dialog in the sale detail sheet, approve/reject there and on /sales/refunds. |
 
 ### Phase 5 – Finance & reports
 Expenses, dashboard, reports, exports: ⬜. Report RPCs from 0014 exist. The cash-flow report
 must also include `purchase_payments`; `cash_movements` currently records only the cash drawer
 (cash sales and refunds).
 
+Must fix in the reports phase: `financial_summary` (0014) takes gross sales only from
+`completed`/`partially_refunded` sales but subtracts refunds of all sales, so fully refunded
+and voided sales are deducted twice. It also counts refunds by `approved_at` without checking
+`status = 'approved'`, and leaves restocked COGS in place. `sales_history_summary` was
+corrected in 0023 and is the reference.
+
 ### Phase 6 – Production readiness
 | Item | Status |
 | --- | --- |
-| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts) | ✅ 47 tests |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow) | ✅ 56 tests |
 | Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
 | UI/e2e tests, README, deployment docs | ⬜ |
 

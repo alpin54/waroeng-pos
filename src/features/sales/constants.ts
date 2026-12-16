@@ -10,3 +10,14 @@ export const SALE_STATUS: Record<SaleStatus, { label: string; tone: StatusTone; 
 }
 
 export const SALE_STATUS_VALUES = Object.keys(SALE_STATUS) as SaleStatus[]
+
+export type RefundStatus = "pending" | "approved" | "rejected"
+export type RefundKind = "refund" | "void"
+
+export const REFUND_STATUS: Record<RefundStatus, { label: string; tone: StatusTone }> = {
+  pending: { label: "Menunggu Persetujuan", tone: "warning" },
+  approved: { label: "Disetujui", tone: "success" },
+  rejected: { label: "Ditolak", tone: "neutral" },
+}
+
+export const REFUND_KIND_LABEL: Record<RefundKind, string> = { refund: "Refund", void: "Void" }

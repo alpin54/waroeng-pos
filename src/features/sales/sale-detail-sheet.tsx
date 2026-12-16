@@ -1,6 +1,7 @@
 "use client"
 
-import { Printer } from "lucide-react"
+import { Printer, Undo2 } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useEffect, useState, useTransition } from "react"
 import { toast } from "sonner"
 
@@ -10,8 +11,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatCurrency, formatDateTime } from "@/lib/utils/format"
 import { Receipt, usePrintReceipt, type PaperWidth } from "@/features/pos/receipt"
+import { PAYMENT_TYPE_LABELS } from "@/features/pos/types"
 import { loadSaleDetail, recordReceiptReprint, type SaleDetail } from "./actions"
-import { SALE_STATUS } from "./constants"
+import { REFUND_KIND_LABEL, REFUND_STATUS, SALE_STATUS } from "./constants"
+import { RefundDecision } from "./refund-decision"
+import { RefundRequestDialog } from "./refund-request-dialog"
 
 const PAPER_KEY = "ayam-penyet-receipt-width"
 
@@ -20,13 +24,18 @@ type State = { saleId: string; detail: SaleDetail | null; error: string | null }
 export function SaleDetailSheet({
   saleId,
   invoiceNumber,
+  canApprove,
   onClose,
 }: {
   saleId: string | null
   invoiceNumber: string | null
+  canApprove: boolean
   onClose: () => void
 }) {
+  const router = useRouter()
   const [state, setState] = useState<State | null>(null)
+  const [version, setVersion] = useState(0)
+  const [refunding, setRefunding] = useState(false)
   // Only read inside the open sheet (client-only), so no hydration mismatch.
   const [paper, setPaper] = useState<PaperWidth>(() =>
     typeof window !== "undefined" && window.localStorage.getItem(PAPER_KEY) === "58" ? "58" : "80"
@@ -46,7 +55,12 @@ export function SaleDetailSheet({
     return () => {
       cancelled = true
     }
-  }, [saleId])
+  }, [saleId, version])
+
+  function refresh() {
+    setVersion((v) => v + 1)
+    router.refresh()
+  }
 
   // Ignore results that belong to a previously opened sale.
   const current = state && state.saleId === saleId ? state : null
@@ -102,16 +116,44 @@ export function SaleDetailSheet({
           ) : (
             <>
               {detail.refunds.length > 0 ? (
-                <div className="space-y-2 rounded-lg border bg-background p-3 text-sm">
-                  <p className="font-medium">Riwayat refund</p>
+                <div className="space-y-3 rounded-lg border bg-background p-3 text-sm">
+                  <p className="font-medium">Refund &amp; void</p>
                   {detail.refunds.map((r) => (
-                    <div key={r.refundNumber} className="flex justify-between gap-3">
-                      <div>
-                        <p className="font-mono text-xs">{r.refundNumber}</p>
-                        <p className="text-muted-foreground">{r.reason}</p>
-                        <p className="text-xs text-muted-foreground">{formatDateTime(r.approvedAt)}</p>
+                    <div key={r.id} className="space-y-2 border-t pt-3 first:border-t-0 first:pt-0">
+                      <div className="flex justify-between gap-3">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-xs">{r.refundNumber}</span>
+                            <StatusBadge tone={REFUND_STATUS[r.status].tone}>{REFUND_STATUS[r.status].label}</StatusBadge>
+                          </p>
+                          <p>{r.reason}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {REFUND_KIND_LABEL[r.kind]} · {PAYMENT_TYPE_LABELS[r.method]} · diajukan {r.requestedBy},{" "}
+                            {formatDateTime(r.createdAt)}
+                          </p>
+                          {r.rejectionReason ? (
+                            <p className="text-xs text-muted-foreground">Ditolak: {r.rejectionReason}</p>
+                          ) : null}
+                        </div>
+                        <span
+                          className={
+                            r.status === "approved"
+                              ? "font-medium whitespace-nowrap text-destructive"
+                              : "whitespace-nowrap text-muted-foreground"
+                          }
+                        >
+                          -{formatCurrency(r.amount)}
+                        </span>
                       </div>
-                      <span className="font-medium whitespace-nowrap text-destructive">-{formatCurrency(r.amount)}</span>
+                      {r.status === "pending" && canApprove ? (
+                        <RefundDecision
+                          refundId={r.id}
+                          refundNumber={r.refundNumber}
+                          amount={r.amount}
+                          methodLabel={PAYMENT_TYPE_LABELS[r.method]}
+                          onDone={refresh}
+                        />
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -145,8 +187,26 @@ export function SaleDetailSheet({
           <p className="text-center text-xs text-muted-foreground">
             Cetak ulang ditandai “CETAK ULANG” pada struk dan dicatat di audit log.
           </p>
+          {detail && (detail.status === "completed" || detail.status === "partially_refunded") &&
+          detail.items.some((i) => i.refundable > 0) ? (
+            <Button variant="outline" className="w-full" onClick={() => setRefunding(true)}>
+              <Undo2 className="size-4" aria-hidden />
+              {canApprove ? "Refund / Void" : "Ajukan Refund / Void"}
+            </Button>
+          ) : null}
         </div>
         {printer.portal}
+        {detail && saleId && refunding ? (
+          <RefundRequestDialog
+            saleId={saleId}
+            invoiceNumber={invoiceNumber ?? ""}
+            detail={detail}
+            canApprove={canApprove}
+            open
+            onOpenChange={setRefunding}
+            onDone={refresh}
+          />
+        ) : null}
       </SheetContent>
     </Sheet>
   )

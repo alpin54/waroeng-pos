@@ -1,7 +1,10 @@
+import Link from "next/link"
+
 import { PageHeader } from "@/components/shared/page-header"
 import { Card, CardContent } from "@/components/ui/card"
 import { assertRole, getSessionUser } from "@/lib/auth/session"
 import { createClient } from "@/lib/supabase/server"
+import { canApproveRefund } from "@/types/auth"
 import { one } from "@/lib/utils"
 import { dayRangeToInstants, parseDayRange } from "@/lib/utils/date-range"
 import { formatCurrency, formatDate, formatNumber } from "@/lib/utils/format"
@@ -46,6 +49,7 @@ type Summary = {
   refund_count: number
   net_sales: number | string
   by_payment_method: Record<string, number | string>
+  pending_refunds?: number
 }
 
 export default async function SalesHistoryPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -181,8 +185,16 @@ export default async function SalesHistoryPage({ searchParams }: { searchParams:
                   .map(([m, v]) => `${PAYMENT_TYPE_LABELS[m as keyof typeof PAYMENT_TYPE_LABELS] ?? m} ${formatCurrency(v)}`)
                   .join(" · ")
               : ""}
-            . Filter status, pembayaran dan pencarian hanya berlaku untuk tabel.
+            . Filter status, pembayaran dan pencarian hanya berlaku untuk tabel. Refund dihitung setelah disetujui.
           </p>
+          {summary.pending_refunds ? (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+              {summary.pending_refunds} pengajuan refund/void menunggu persetujuan.{" "}
+              <Link href="/sales/refunds" className="font-medium text-primary underline-offset-4 hover:underline">
+                Lihat pengajuan
+              </Link>
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -191,7 +203,9 @@ export default async function SalesHistoryPage({ searchParams }: { searchParams:
           Gagal memuat riwayat penjualan. Muat ulang halaman atau hubungi admin.
         </p>
       ) : (
-        <SalesHistoryTable rows={rows} page={page} pageCount={pageCount} total={total} showOutlet={outlets.length > 1} />
+        <SalesHistoryTable rows={rows} page={page} pageCount={pageCount} total={total} showOutlet={outlets.length > 1}
+          canApprove={canApproveRefund(session.profile.role)}
+        />
       )}
     </div>
   )

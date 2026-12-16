@@ -63,13 +63,15 @@ describe("cashier shifts", () => {
 
     // Refund one cash sale (cash out of this shift's drawer).
     const { rows: items } = await db.query(`select id from sale_items where sale_id = $1`, [cashSale.sale_id])
-    await rpc(db, ids.admin, `select process_sale_refund($1)`, [
+    // Cashier requests, admin approves: paid from the cashier's open shift.
+    const { r: request } = await rpc(db, ids.cashier1, `select request_sale_refund($1) as r`, [
       {
         sale_id: cashSale.sale_id,
         reason: "Salah pesanan",
-        items: [{ sale_item_id: items[0].id, quantity: 1, refund_amount: 22000, restock: true }],
+        items: [{ sale_item_id: items[0].id, quantity: 1, restock: true }],
       },
     ])
+    await rpc(db, ids.admin, `select approve_sale_refund($1)`, [request.refund_id])
   })
 
   test("cashiers count blind; managers see the expected drawer", async () => {

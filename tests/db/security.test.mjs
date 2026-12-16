@@ -50,7 +50,7 @@ describe("refunds", () => {
       /owner atau admin/
     )
     await assert.rejects(
-      rpc(db, ids.cashier1, `select process_sale_refund_impl($1)`, [{ sale_id: sale.sale_id }]),
+      rpc(db, ids.cashier1, `select _approve_sale_refund($1, $2)`, [sale.sale_id, ids.admin]),
       /permission denied/
     )
   })

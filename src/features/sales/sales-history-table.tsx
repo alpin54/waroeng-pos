@@ -34,7 +34,9 @@ export function SalesHistoryTable({
   pageCount,
   total,
   showOutlet,
+  canApprove,
 }: {
+  canApprove: boolean
   rows: SaleRow[]
   page: number
   pageCount: number
@@ -160,6 +162,7 @@ export function SalesHistoryTable({
       <SaleDetailSheet
         saleId={selected?.id ?? null}
         invoiceNumber={selected?.invoiceNumber ?? null}
+        canApprove={canApprove}
         onClose={() => setSelected(null)}
       />
     </div>
