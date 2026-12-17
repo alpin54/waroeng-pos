@@ -23,14 +23,3 @@ export const unitSchema = z.object({
   is_base_unit: z.boolean(),
 })
 export type UnitInput = z.infer<typeof unitSchema>
-
-export const outletSchema = z.object({
-  code: z.string().min(1, "Kode outlet wajib diisi"),
-  name: z.string().min(1, "Nama outlet wajib diisi"),
-  address: z.string().nullable(),
-  phone: z.string().nullable(),
-  operating_hours: z.string().nullable(),
-  receipt_footer_message: z.string().nullable(),
-  is_active: z.boolean(),
-})
-export type OutletInput = z.infer<typeof outletSchema>

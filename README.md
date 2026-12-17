@@ -38,7 +38,9 @@ Demo logins (demo data only, never in production): `admin@ayampenyet.demo` / `De
 `kasir1@ayampenyet.demo` / `DemoKasir123!`. The seed script lists the rest.
 
 User roles come from `app_metadata.role`, which only the server (service role) can set.
-Self-registered accounts always become cashiers.
+Create users from **Pengaturan → Pengguna**. Accounts registered any other way start as
+inactive cashiers. Also turn off "Allow new users to sign up" in Supabase → Authentication →
+Sign In / Providers, since the app never uses public sign-up.
 
 ## Deployment (Vercel)
 

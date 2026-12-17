@@ -125,11 +125,15 @@ export async function loadReceipt(saleId: string): Promise<ReceiptData | null> {
   const sale = data as RawSale
 
   // v_staff_names: cashiers may not read other profiles, but receipts need the name.
-  const { data: cashier } = await supabase.from("v_staff_names").select("full_name").eq("id", sale.cashier_id).maybeSingle()
+  const [{ data: cashier }, { data: nameSetting }] = await Promise.all([
+    supabase.from("v_staff_names").select("full_name").eq("id", sale.cashier_id).maybeSingle(),
+    supabase.from("app_settings").select("value").eq("key", "business.name").maybeSingle(),
+  ])
   const outlet = one(sale.outlets)
 
   return {
-    restaurantName: RESTAURANT_NAME,
+    restaurantName:
+      typeof nameSetting?.value === "string" && nameSetting.value.trim() ? nameSetting.value : RESTAURANT_NAME,
     outletName: outlet?.name ?? "",
     outletAddress: outlet?.address ?? null,
     outletPhone: outlet?.phone ?? null,

@@ -25,7 +25,7 @@ grants + owner/admin-only report functions).
 | Recipes | One active recipe per product/variant. Items can be limited to order types (e.g. packaging only for takeaway/delivery). No recipe = no stock deduction and HPP 0. |
 | Transfers | Dispatch deducts source at its current average cost (snapshotted on the line). Receipt adds the received quantity at that cost. A shortfall is booked as an inventory loss (`inventory_wastes`, reason `lainnya`) at the source. Cancelling an in-transit transfer reverses the deduction. Transfers are never purchases, sales, or expenses. |
 | Locations | One inventory location per outlet. The central warehouse is an `outlets` row with `is_central_warehouse = true` plus a `warehouse` location. Admins can manage their assigned outlets and the warehouse; owners can manage everything. |
-| User roles | Taken only from `auth.users.raw_app_meta_data.role` (server-set). Self-sign-up always becomes `cashier`. |
+| User roles | Taken only from `auth.users.raw_app_meta_data.role` (server-set). Self-sign-up becomes an inactive `cashier` (0030) until an owner/admin activates it. |
 
 ## Applying database changes
 
@@ -46,7 +46,11 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | --- | --- | --- |
 | Schema, RLS, core RPCs (0001–0016) | ✅ | Hardened in 0017–0020. |
 | Auth, session helpers, app shell, outlet switcher | ✅ | |
-| Outlet management UI | ⬜ | Nav entry exists, no page yet. |
+| Outlet management | ✅ | 0030 `save_outlet`: owner creates (stock location created with it), edits and deactivates; admin edits details of assigned outlets only. Deactivation refused while stock, open shifts, held orders, unfinished transfers or pending opnames remain. Audited. |
+| User management | ✅ | 0030: `authorize_user_creation` → Auth admin API (server only) → `setup_new_user` (rolled back on failure); `update_user_access`; `authorize_password_reset`; `list_users` (email, last sign-in). Admins manage cashiers within their own outlets only; nobody changes their own role/status/outlets; at least one active owner. Deactivation also bans sign-in at the auth layer. |
+| System settings & payment methods | ✅ | 0030: owner-only `update_app_settings` (allow-list: business name, shift requirement, held-order cap) and `save_payment_method`; checkout refuses payment types with no active method. Receipt name comes from `business.name`. |
+| Audit log page | ✅ | Owner-only (RLS tightened in 0030); period, type and user filters, field-level changes. |
+| Profile / outlet / settings write lockdown | ✅ | 0030 dropped direct write policies on profiles, user_outlets, outlets, inventory_locations, app_settings, payment_methods; `auth_has_outlet_access` now requires an active account. |
 
 ### Phase 2 – Master data & purchasing
 | Item | Status | Notes |
@@ -94,7 +98,7 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 ### Phase 6 – Production readiness
 | Item | Status |
 | --- | --- |
-| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses, reports, purchase payments, purchasing/inventory reports, stock opname, waste, inventory scoping) | ✅ 112 tests |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses, reports, purchase payments, purchasing/inventory reports, stock opname, waste, inventory scoping, users/outlets/settings) | ✅ 128 tests |
 | Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
 | UI/e2e tests, README, deployment docs | ⬜ |
 

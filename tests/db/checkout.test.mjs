@@ -249,7 +249,9 @@ describe("user provisioning", () => {
       attacker,
       { full_name: "X", role: "owner" },
     ])
-    const { rows } = await db.query(`select role::text from profiles where id = $1`, [attacker])
+    const { rows } = await db.query(`select role::text, is_active from profiles where id = $1`, [attacker])
     assert.equal(rows[0].role, "cashier")
+    // Self-registered accounts start inactive until an owner/admin sets them up.
+    assert.equal(rows[0].is_active, false)
   })
 })
