@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:db": "node --test --test-concurrency=1 tests/db/",
-    "test": "npm run test:db"
+    "test": "npm run test:db",
+    "db:rehearse": "node scripts/rehearse-migrations.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.16",

@@ -34,6 +34,14 @@ There is no Supabase CLI link in this repo. Migrations are applied by running th
 `docs/ALL_MIGRATIONS_COMBINED.sql` (regenerate it after adding a migration; the command is in
 its header), then run `node supabase/seed/run-seed.mjs` for demo data.
 
+**Live project status (checked 2026-12-17):** 0001–0032 are applied (0021–0032 were applied
+from `docs/PENDING_MIGRATIONS_0021_0032.sql` after a rehearsal, then verified live: every new RPC
+exists, internal helpers are not executable by API roles, settings and backfills are present).
+Before applying further migrations to a project
+with data, rehearse them on a copy: `npm run db:rehearse -- <last applied number>` reads every
+table through the service role (read-only), loads it into an in-memory Postgres at that
+migration, applies the rest and runs sanity checks. Nothing is written to Supabase.
+
 Database logic is tested without a live project: `npm run test:db` applies every migration
 to an in-process Postgres (PGlite) with a stub `auth` schema and runs `tests/db/*.test.mjs`.
 
@@ -107,4 +115,5 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 The two demo transfers created before 0017 arrived with `unit_cost = 0`, because the old
 dispatch never snapshotted cost. The affected outlet balances therefore carry `average_unit_cost = 0`
 (and the two demo sales HPP 0). Re-seeding a fresh database fixes it. On the current one it
-would need a one-off correcting adjustment.
+would need a one-off correcting adjustment. The rehearsal on 2026-12-17 still found it: Dada and
+Paha Atas at both outlet locations (22 pcs) carry `average_unit_cost = 0`.

@@ -42,6 +42,12 @@ Create users from **Pengaturan → Pengguna**. Accounts registered any other way
 inactive cashiers. Also turn off "Allow new users to sign up" in Supabase → Authentication →
 Sign In / Providers, since the app never uses public sign-up.
 
+### Rehearsing migrations on live data
+
+`npm run db:rehearse -- <last applied migration number>` copies the live data (read-only, via
+the service role) into an in-memory Postgres, applies the pending migrations and runs sanity
+checks, so a migration that would fail on real data is caught before it reaches Supabase.
+
 ## Deployment (Vercel)
 
 Set the variables from `.env.example` in the Vercel project. `SUPABASE_SERVICE_ROLE_KEY` is
