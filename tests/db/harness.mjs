@@ -40,41 +40,50 @@ export const ids = {
   wholeChicken: "00000000-0000-0000-0000-0000000000e5",
 }
 
-export async function createDb({ seed = true } = {}) {
-  const db = new PGlite()
-  await db.exec(`
-    create role anon; create role authenticated; create role service_role;
-    create schema auth;
-    create table auth.users (
-      id uuid primary key, email text,
-      raw_user_meta_data jsonb not null default '{}',
-      raw_app_meta_data jsonb not null default '{}',
-      last_sign_in_at timestamptz,
-      created_at timestamptz not null default now()
-    );
-    create or replace function auth.uid() returns uuid language sql stable as $$
-      select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-    grant usage on schema auth to authenticated, anon;
-    grant usage on schema public to authenticated, anon;
-    grant execute on function auth.uid() to authenticated, anon;
-  `)
+// Stand-in for Supabase's auth schema and API roles.
+export const bootstrapSql = `
+  create role anon; create role authenticated; create role service_role;
+  create schema auth;
+  create table auth.users (
+    id uuid primary key, email text,
+    raw_user_meta_data jsonb not null default '{}',
+    raw_app_meta_data jsonb not null default '{}',
+    last_sign_in_at timestamptz,
+    created_at timestamptz not null default now()
+  );
+  create or replace function auth.uid() returns uuid language sql stable as $$
+    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to authenticated, anon;
+  grant usage on schema public to authenticated, anon;
+  grant execute on function auth.uid() to authenticated, anon;
+`
 
+// Applies every migration in order. `db.exec(sql)` must run a multi-statement
+// script (PGlite's exec, or pg's simple-query `query`).
+export async function applyMigrations(db, { stripExtensions = true } = {}) {
   const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()
   for (const file of files) {
+    let sql = fs.readFileSync(path.join(migrationsDir, file), "utf8")
     // PGlite ships without pgcrypto/btree_gist; gen_random_uuid() is core.
-    const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8").replace(/create extension[^;]*;/gi, "")
+    if (stripExtensions) sql = sql.replace(/create extension[^;]*;/gi, "")
     try {
       await db.exec(sql)
     } catch (error) {
       throw new Error(`Migration ${file} failed: ${error.message}`)
     }
   }
+}
 
+export async function createDb({ seed = true } = {}) {
+  const db = new PGlite()
+  await db.exec(bootstrapSql)
+  await applyMigrations(db)
   if (seed) await seedFixture(db)
   return db
 }
 
-async function seedFixture(db) {
+// `db` needs exec(sql) and query(sql, params) -> { rows }.
+export async function seedFixture(db) {
   const users = [
     [ids.owner, "owner@test", "Owner", "owner"],
     [ids.admin, "admin@test", "Admin", "admin"],

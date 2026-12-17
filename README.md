@@ -21,7 +21,10 @@ npm run dev
 | `npm run build` | Production build (includes type checking) |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Database tests: applies all migrations to an in-process Postgres (PGlite) and tests the RPCs, RLS and grants |
+| `npm test` | All database tests (`test:db` then `test:concurrency`) |
+| `npm run test:db` | Applies all migrations to an in-process Postgres (PGlite) and tests the RPCs, RLS and grants |
+| `npm run test:concurrency` | Starts a throwaway real PostgreSQL 17 (`embedded-postgres`, no Docker needed), applies all migrations and fires simultaneous requests: overselling, duplicate checkout, double transfer receipt, double refund approval, shift close during sales, chicken batches, duplicate form submissions |
+| `npm run db:rehearse -- <n>` | Copies the live data (read-only) into an in-memory Postgres at migration `n`, applies the newer migrations and runs sanity checks |
 
 ## Database
 

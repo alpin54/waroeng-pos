@@ -34,8 +34,8 @@ There is no Supabase CLI link in this repo. Migrations are applied by running th
 `docs/ALL_MIGRATIONS_COMBINED.sql` (regenerate it after adding a migration; the command is in
 its header), then run `node supabase/seed/run-seed.mjs` for demo data.
 
-**Live project status (checked 2026-12-17):** 0001–0032 are applied (0021–0032 were applied
-from `docs/PENDING_MIGRATIONS_0021_0032.sql` after a rehearsal, then verified live: every new RPC
+**Live project status (checked 2026-12-17):** 0001–0032 are applied; 0033 is pending (0021–0032 were applied
+in one combined paste after a rehearsal, then verified live: every new RPC
 exists, internal helpers are not executable by API roles, settings and backfills are present).
 Before applying further migrations to a project
 with data, rehearse them on a copy: `npm run db:rehearse -- <last applied number>` reads every
@@ -44,6 +44,9 @@ migration, applies the rest and runs sanity checks. Nothing is written to Supaba
 
 Database logic is tested without a live project: `npm run test:db` applies every migration
 to an in-process Postgres (PGlite) with a stub `auth` schema and runs `tests/db/*.test.mjs`.
+PGlite has a single connection, so races are tested separately: `npm run test:concurrency`
+starts a throwaway PostgreSQL 17 server (`embedded-postgres`) and runs each call on its own
+connection the way PostgREST does (one transaction, role `authenticated`, JWT subject set).
 
 ## Status
 
@@ -107,7 +110,7 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Item | Status |
 | --- | --- |
 | DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses, reports, purchase payments, purchasing/inventory reports, stock opname, waste, inventory scoping, users/outlets/settings, unit conversions, checkout charges) | ✅ 138 tests |
-| Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
+| Concurrency test with real parallel connections | ✅ 16 tests on PostgreSQL 17 (`tests/concurrency`): 20 sales for 5 in stock, two outlets in parallel, mixed baskets without deadlocks, waste racing sales, shift close during sales, duplicate transfer receipt, competing dispatches, double refund approval, over-refund requests, competing chicken batches, and duplicate submissions of checkout, expense, held order, waste, opname and refund request. Found and fixed in 0033: simultaneous duplicates got a unique-violation error instead of the replay (now serialised by an advisory lock on the key), and a close that waited for in-flight sales was stamped before them (now `clock_timestamp()`). |
 | UI/e2e tests, README, deployment docs | ⬜ |
 
 ## Known data issue in the existing demo database
