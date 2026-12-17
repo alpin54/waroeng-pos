@@ -62,9 +62,11 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Item | Status | Notes |
 | --- | --- | --- |
 | Stock transfer (create / dispatch / receive / cancel) | ✅ | 0017 + UI. |
-| Stok Ayam / Stok Bahan Baku pages | ⬜ | Read `inventory_balances` + `v_low_stock`. |
-| Stock opname UI | ⬜ | `approve_stock_opname(opname_id)` is hardened (0020); still needs a create/submit RPC and UI. |
-| Waste recording UI + RPC | ⬜ | Table exists; needs a `record_waste` RPC (movement + waste row). |
+| Stok Ayam / Stok Bahan Baku pages | ✅ | Balances at the user's locations with average cost, value, low/out status, search and filters; chicken page adds an item × location grid and a link to cutting. Waste can be recorded from any row. |
+| Stock opname | ✅ | 0029: `submit_stock_opname` (DB snapshots system qty and average cost; reason required for differences; one pending opname per item and location; idempotent), `approve_stock_opname` (losses at current average cost, gains at snapshot cost; clear error if stock fell below the counted loss), `reject_stock_opname`. All audited. UI: count sheet with "fill blanks with system stock", approve/reject list with line detail. |
+| Waste recording | ✅ | 0029: `record_inventory_waste` deducts stock at average cost via a 'waste' movement and links it to the waste row (idempotent, audited; 'Lainnya' needs a note). Opname page tab lists recent waste. |
+| Mutasi Stok | ✅ | Paginated movement ledger filtered by period, location, movement type and item. |
+| Inventory write lockdown & outlet scoping | ✅ | 0029: dropped direct insert/update policies on stock_opnames, stock_opname_items, inventory_wastes and purchase_payments; revoked execute on record_inventory_movement / apply_inventory_movement / next_document_number; balances, movements, batches, opname and waste reads now limited to `auth_can_manage_location` (admin: assigned outlets + central). |
 | Mutasi Stok (movement ledger) page | ⬜ | |
 
 ### Phase 4 – Products & POS
@@ -92,7 +94,7 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 ### Phase 6 – Production readiness
 | Item | Status |
 | --- | --- |
-| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses, reports, purchase payments, purchasing/inventory reports) | ✅ 99 tests |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses, reports, purchase payments, purchasing/inventory reports, stock opname, waste, inventory scoping) | ✅ 112 tests |
 | Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
 | UI/e2e tests, README, deployment docs | ⬜ |
 

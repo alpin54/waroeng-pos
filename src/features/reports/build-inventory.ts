@@ -3,6 +3,7 @@ import "server-only"
 import type { ExportTable } from "@/components/shared/export-actions"
 import { PAYMENT_STATUS, type PaymentStatus } from "@/features/purchases/constants"
 import { TRANSFER_STATUS, type TransferStatus } from "@/features/stock-transfer/types"
+import { OPNAME_STATUS, WASTE_REASON_LABELS, type OpnameStatus, type WasteReason } from "@/features/inventory/types"
 import { INVENTORY_ITEM_TYPE_LABELS } from "@/lib/validations/inventory-item"
 import { formatDate, formatDateTime } from "@/lib/utils/format"
 
@@ -112,7 +113,7 @@ export type TransferRow = {
 export type OpnameRow = {
   number: string
   date: string
-  status: "draft" | "submitted" | "approved" | "rejected"
+  status: OpnameStatus
   location: string
   lines: number
   lines_with_difference: number
@@ -122,7 +123,7 @@ export type OpnameRow = {
 }
 
 export type WasteRow = {
-  reason: keyof typeof WASTE_REASON_LABELS
+  reason: WasteReason
   item: string
   unit: string
   location: string
@@ -131,21 +132,7 @@ export type WasteRow = {
   cost: Num
 }
 
-export const WASTE_REASON_LABELS = {
-  ayam_rusak: "Ayam rusak",
-  ayam_basi: "Ayam basi",
-  ayam_tidak_terjual: "Ayam tidak terjual",
-  bahan_baku_rusak: "Bahan baku rusak",
-  kesalahan_produksi: "Kesalahan produksi",
-  lainnya: "Lainnya",
-} as const
 
-const OPNAME_STATUS_LABELS: Record<OpnameRow["status"], string> = {
-  draft: "Draft",
-  submitted: "Menunggu persetujuan",
-  approved: "Disetujui",
-  rejected: "Ditolak",
-}
 
 const n = (v: unknown) => Number(v ?? 0)
 const maybe = (v: unknown) => (v === null || v === undefined ? null : Number(v))
@@ -537,7 +524,7 @@ export function opnameTable(rows: OpnameRow[]): ExportTable {
       date: formatDate(x.date),
       number: x.number,
       location: x.location,
-      status: OPNAME_STATUS_LABELS[x.status] ?? x.status,
+      status: OPNAME_STATUS[x.status]?.label ?? x.status,
       lines: x.lines,
       diff: x.lines_with_difference,
       gain: n(x.gain_value),
