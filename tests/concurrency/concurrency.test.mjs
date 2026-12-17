@@ -476,3 +476,36 @@ describe("duplicate submissions racing each other", () => {
     }, `select count(*)::int as n from sale_refunds where idempotency_key = '${key}'`)
   })
 })
+
+describe("concurrent opening balances", () => {
+  test("two documents opening the same item at once: one is refused, stock counted once", async () => {
+    const doc = () => () =>
+      call(ids.owner, `select record_opening_balance($1) as r`, [
+        {
+          idempotency_key: randomUUID(),
+          location_id: ids.loc2,
+          notes: "",
+          items: [{ inventory_item_id: ids.kemasan, quantity: 50, unit_cost: 400 }],
+        },
+      ])
+    const results = await race([doc(), doc(), doc()])
+    assert.deepEqual(deadlocks(results), [])
+    assert.equal(oks(results).length, 1, fails(results).map((f) => f.error.message).join("; "))
+    for (const f of fails(results)) assert.match(f.error.message, /riwayat stok/)
+    assert.equal(await qty(ids.kemasan, ids.loc2), 50)
+    await assertLedgerConsistent(ids.kemasan, ids.loc2)
+  })
+
+  test("the same document sent 8 times at once is booked once", async () => {
+    const body = {
+      idempotency_key: randomUUID(),
+      location_id: ids.locWh,
+      notes: "",
+      items: [{ inventory_item_id: ids.kemasan, quantity: 20, unit_cost: 400 }],
+    }
+    const results = await race(Array.from({ length: 8 }, () => () => call(ids.owner, `select record_opening_balance($1) as r`, [body])))
+    assert.equal(oks(results).length, 8, fails(results).map((f) => f.error.message).join("; "))
+    assert.equal(new Set(oks(results).map((r) => r.value.opening_balance_id)).size, 1)
+    assert.equal(await qty(ids.kemasan, ids.locWh), 20)
+  })
+})

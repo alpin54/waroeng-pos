@@ -41,3 +41,21 @@ export const wasteSchema = z
     path: ["notes"],
   })
 export type WasteInput = z.infer<typeof wasteSchema>
+
+export const openingBalanceSchema = z.object({
+  idempotency_key: z.string().uuid(),
+  location_id: z.string().uuid("Pilih lokasi"),
+  notes: z.string().trim().max(500),
+  items: z
+    .array(
+      z.object({
+        inventory_item_id: z.string().uuid(),
+        quantity: z.number().positive("Jumlah harus lebih dari 0").max(99999999),
+        unit_cost: z.number().positive("Harga pokok per satuan wajib diisi").max(999999999),
+      })
+    )
+    .min(1, "Isi minimal satu item saldo awal")
+    .max(500, "Terlalu banyak item dalam satu saldo awal")
+    .refine((items) => new Set(items.map((i) => i.inventory_item_id)).size === items.length, "Item tidak boleh dobel"),
+})
+export type OpeningBalanceInput = z.infer<typeof openingBalanceSchema>

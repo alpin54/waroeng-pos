@@ -55,13 +55,21 @@ export type UpdateUserInput = z.infer<typeof updateUserSchema>
 
 export const resetPasswordSchema = z.object({ id: z.string().uuid(), password })
 
+// Percentages with at most 2 decimals, as update_app_settings requires.
+const percent = (max: number, message: string) =>
+  z
+    .number()
+    .min(0, message)
+    .max(max, message)
+    .refine((v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6, "Maksimal 2 angka desimal")
+
 export const appSettingsSchema = z.object({
   "business.name": z.string().trim().min(2, "Nama usaha 2–80 karakter").max(80, "Nama usaha 2–80 karakter"),
   "pos.require_open_shift": z.boolean(),
   "pos.max_held_orders": z.number().int("Harus bilangan bulat").min(1, "Minimal 1").max(200, "Maksimal 200"),
-  "pos.service_charge_percent": z.number().min(0, "Service charge 0–20%").max(20, "Service charge 0–20%"),
-  "pos.tax_percent": z.number().min(0, "Pajak 0–15%").max(15, "Pajak 0–15%"),
-  "pos.cashier_max_discount_percent": z.number().min(0, "Batas diskon 0–100%").max(100, "Batas diskon 0–100%"),
+  "pos.service_charge_percent": percent(20, "Service charge 0–20%"),
+  "pos.tax_percent": percent(15, "Pajak 0–15%"),
+  "pos.cashier_max_discount_percent": percent(100, "Batas diskon 0–100%"),
 })
 export type AppSettingsInput = z.infer<typeof appSettingsSchema>
 

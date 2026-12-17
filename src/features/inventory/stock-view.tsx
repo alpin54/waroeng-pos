@@ -10,6 +10,7 @@ import type { SessionUser } from "@/types/auth"
 import { manageableLocations } from "./locations"
 import { StockTable } from "./stock-table"
 import { stockTone, type CountableItem, type StockLine } from "./types"
+import { OpeningBalanceDialog } from "./opening-balance-dialog"
 import { WasteDialog, type StockLookup } from "./waste-dialog"
 
 type RawItem = {
@@ -136,6 +137,7 @@ export async function StockView({
         actions={
           <div className="flex gap-2">
             {extraActions}
+            <OpeningBalanceDialog locations={locations} items={items} stock={stock} />
             <WasteDialog locations={locations} items={items} stock={stock} />
           </div>
         }

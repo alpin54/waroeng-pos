@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
+import { safeRedirectPath } from "@/lib/utils/safe-redirect"
 import { loginSchema, type LoginInput } from "./schema"
 
 export function LoginForm() {
@@ -43,8 +44,7 @@ export function LoginForm() {
         return
       }
 
-      const redirect = searchParams.get("redirect") || "/dashboard"
-      router.replace(redirect)
+      router.replace(safeRedirectPath(searchParams.get("redirect")))
       router.refresh()
     } finally {
       setSubmitting(false)

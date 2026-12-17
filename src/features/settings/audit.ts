@@ -40,6 +40,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "stock_opname.approve": "Stok opname disetujui",
   "stock_opname.reject": "Stok opname ditolak",
   "inventory.waste": "Barang terbuang dicatat",
+  "inventory.opening_balance": "Saldo awal stok dicatat",
   "unit_conversion.create": "Konversi satuan ditambahkan",
   "unit_conversion.update": "Konversi satuan diubah",
   "unit_conversion.delete": "Konversi satuan dihapus",
@@ -60,6 +61,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   stock_transfer: "Transfer stok",
   stock_opname: "Stok opname",
   inventory_waste: "Barang terbuang",
+  opening_balance: "Saldo awal stok",
   unit_conversion: "Konversi satuan",
 }
 

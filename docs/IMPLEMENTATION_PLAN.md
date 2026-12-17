@@ -34,7 +34,7 @@ There is no Supabase CLI link in this repo. Migrations are applied by running th
 `docs/ALL_MIGRATIONS_COMBINED.sql` (regenerate it after adding a migration; the command is in
 its header), then run `node supabase/seed/run-seed.mjs` for demo data.
 
-**Live project status (checked 2026-12-17):** 0001–0032 are applied; 0033 is pending (0021–0032 were applied
+**Live project status (checked 2026-12-17):** 0001–0033 are applied, 0034 is pending (0021–0033 were applied
 in one combined paste after a rehearsal, then verified live: every new RPC
 exists, internal helpers are not executable by API roles, settings and backfills are present).
 Before applying further migrations to a project
@@ -79,6 +79,7 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Stock transfer (create / dispatch / receive / cancel) | ✅ | 0017 + UI. |
 | Stok Ayam / Stok Bahan Baku pages | ✅ | Balances at the user's locations with average cost, value, low/out status, search and filters; chicken page adds an item × location grid and a link to cutting. Waste can be recorded from any row. |
 | Stock opname | ✅ | 0029: `submit_stock_opname` (DB snapshots system qty and average cost; reason required for differences; one pending opname per item and location; idempotent), `approve_stock_opname` (losses at current average cost, gains at snapshot cost; clear error if stock fell below the counted loss), `reject_stock_opname`. All audited. UI: count sheet with "fill blanks with system stock", approve/reject list with line detail. |
+| Opening balances (saldo awal) | ✅ | 0034: `record_opening_balance` books starting stock with its cost per base unit (cost > 0), only for items with no stock history at that location, as 'opening_balance' movements referenced to an `opening_balances` document (SA-…). Idempotent, audited, serialised per location. Not a purchase or expense. UI: "Saldo Awal" on both stock pages, Indonesian number input ("6.500", "13,5"). Needed for go-live: stock entered by opname alone would sell at HPP 0. |
 | Waste recording | ✅ | 0029: `record_inventory_waste` deducts stock at average cost via a 'waste' movement and links it to the waste row (idempotent, audited; 'Lainnya' needs a note). Opname page tab lists recent waste. |
 | Mutasi Stok | ✅ | Paginated movement ledger filtered by period, location, movement type and item. |
 | Inventory write lockdown & outlet scoping | ✅ | 0029: dropped direct insert/update policies on stock_opnames, stock_opname_items, inventory_wastes and purchase_payments; revoked execute on record_inventory_movement / apply_inventory_movement / next_document_number; balances, movements, batches, opname and waste reads now limited to `auth_can_manage_location` (admin: assigned outlets + central). |
@@ -109,9 +110,11 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 ### Phase 6 – Production readiness
 | Item | Status |
 | --- | --- |
-| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses, reports, purchase payments, purchasing/inventory reports, stock opname, waste, inventory scoping, users/outlets/settings, unit conversions, checkout charges) | ✅ 138 tests |
-| Concurrency test with real parallel connections | ✅ 16 tests on PostgreSQL 17 (`tests/concurrency`): 20 sales for 5 in stock, two outlets in parallel, mixed baskets without deadlocks, waste racing sales, shift close during sales, duplicate transfer receipt, competing dispatches, double refund approval, over-refund requests, competing chicken batches, and duplicate submissions of checkout, expense, held order, waste, opname and refund request. Found and fixed in 0033: simultaneous duplicates got a unique-violation error instead of the replay (now serialised by an advisory lock on the key), and a close that waited for in-flight sales was stamped before them (now `clock_timestamp()`). |
-| UI/e2e tests, README, deployment docs | ⬜ |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses, reports, purchase payments, purchasing/inventory reports, stock opname, waste, inventory scoping, users/outlets/settings, unit conversions, checkout charges, opening balances) | ✅ 145 tests |
+| Concurrency test with real parallel connections | ✅ 18 tests on PostgreSQL 17 (`tests/concurrency`): competing opening balances, 20 sales for 5 in stock, two outlets in parallel, mixed baskets without deadlocks, waste racing sales, shift close during sales, duplicate transfer receipt, competing dispatches, double refund approval, over-refund requests, competing chicken batches, and duplicate submissions of checkout, expense, held order, waste, opname and refund request. Found and fixed in 0033: simultaneous duplicates got a unique-violation error instead of the replay (now serialised by an advisory lock on the key), and a close that waited for in-flight sales was stamped before them (now `clock_timestamp()`). |
+| App tests (`tests/app`, 52) | ✅ POS cart totals and purchase form totals equal the database on random inputs (incl. service/tax rates and the cashier discount cap boundary); cart store; Jakarta day ranges; rupiah/number formatting and parsing; operator error messages; audit diff; form schemas; P&L layout; safe login redirect; sidebar menu roles equal every page's server-side role check. Found: settings form accepted >2 decimals the DB refuses (fixed); login `?redirect=` was an open redirect (fixed with `safeRedirectPath`). |
+| End-to-end (`tests/e2e`, 35) | ✅ Against `next start` on the production build, without logging in: every page redirects to login without content, forged cookies refused, login page renders, security headers present (added: no framing, nosniff, referrer policy, permissions policy, HSTS, no X-Powered-By), service-role key absent from every browser file. Logged-in browser flows are not automated: they would need test accounts on a live project. |
+| README, Supabase setup, Vercel deployment, go-live checklist | ✅ README; `vercel.json` (region `sin1`) |
 
 ## Known data issue in the existing demo database
 

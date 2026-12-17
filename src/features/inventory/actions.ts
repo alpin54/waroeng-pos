@@ -6,9 +6,11 @@ import { assertRole, getSessionUser } from "@/lib/auth/session"
 import { createClient } from "@/lib/supabase/server"
 import { toUserMessage, type ActionResult } from "@/lib/utils/errors"
 import {
+  openingBalanceSchema,
   opnameRejectSchema,
   opnameSchema,
   wasteSchema,
+  type OpeningBalanceInput,
   type OpnameInput,
   type WasteInput,
 } from "@/lib/validations/inventory"
@@ -80,4 +82,19 @@ export async function recordInventoryWaste(input: WasteInput): Promise<ActionRes
 
   refresh()
   return { ok: true, data: { total_cost: Number((data as { total_cost: number }).total_cost) } }
+}
+
+export async function recordOpeningBalance(
+  input: OpeningBalanceInput
+): Promise<ActionResult<{ document_number: string; total_value: number }>> {
+  const parsed = openingBalanceSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Data tidak valid" }
+
+  const supabase = await authorize()
+  const { data, error } = await supabase.rpc("record_opening_balance", { p_payload: parsed.data })
+  if (error) return { ok: false, error: toUserMessage(error) }
+
+  refresh()
+  const r = data as { document_number: string; total_value: number }
+  return { ok: true, data: { document_number: r.document_number, total_value: Number(r.total_value ?? 0) } }
 }

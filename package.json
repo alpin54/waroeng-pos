@@ -9,9 +9,11 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:db": "node --test --test-concurrency=1 tests/db/",
-    "test": "npm run test:db && npm run test:concurrency",
+    "test": "npm run test:db && npm run test:app && npm run test:concurrency",
     "db:rehearse": "node scripts/rehearse-migrations.mjs",
-    "test:concurrency": "node --test --test-concurrency=1 tests/concurrency/"
+    "test:concurrency": "node --test --test-concurrency=1 tests/concurrency/",
+    "test:app": "node --import ./tests/app/register.mjs --test --test-concurrency=1 tests/app/",
+    "test:e2e": "node --test tests/e2e/"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.16",
