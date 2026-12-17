@@ -1,11 +1,9 @@
-import { Bell } from "lucide-react"
-
-import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { UserMenu } from "@/components/layout/user-menu"
 import { OutletSwitcher, type OutletOption } from "@/components/layout/outlet-switcher"
+import { NotificationBell } from "@/features/notifications/notification-bell"
 import type { AppRole } from "@/types/auth"
 
 export function AppHeader({
@@ -23,9 +21,7 @@ export function AppHeader({
       <Separator orientation="vertical" className="h-5" />
       <div className="flex-1" />
       <OutletSwitcher outlets={outlets} allowAll={role === "owner"} />
-      <Button variant="ghost" size="icon" aria-label="Notifikasi">
-        <Bell className="size-4" />
-      </Button>
+      <NotificationBell />
       <ThemeToggle />
       <Separator orientation="vertical" className="h-5" />
       <UserMenu fullName={fullName} role={role} />

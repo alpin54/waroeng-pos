@@ -148,4 +148,18 @@ await q("dashboard_snapshot:", `select jsonb_object_keys(dashboard_snapshot(null
 await q("valuation rows:", `select jsonb_array_length(inventory_valuation_report(null)) as n`)
 await q("unconvertible recipe lines:", `select _unconvertible_recipe_item() as item`)
 await q("list_users:", `select jsonb_array_length(list_users()) as n`)
+
+// What each active user's bell would show (role only, no names).
+const hasNotifications = (await db.query(`select to_regprocedure('my_notifications()') as f`)).rows[0].f
+if (hasNotifications) {
+  const { rows: people } = await db.query(`select id, role from profiles where is_active order by role`)
+  for (const [i, person] of people.entries()) {
+    await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [person.id])
+    await q(
+      `notifications ${person.role} #${i + 1}:`,
+      `select coalesce(string_agg(n->>'kind' || '=' || (n->>'count'), ', '), '(none)') as items
+       from jsonb_array_elements(my_notifications()->'items') n`
+    )
+  }
+}
 await db.close()
