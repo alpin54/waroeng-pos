@@ -25,6 +25,7 @@ import {
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { AttachmentButton } from "@/features/attachments/attachment-button"
 import { cn } from "@/lib/utils"
 import { formatCurrency, formatDate } from "@/lib/utils/format"
 import { voidExpense } from "./actions"
@@ -88,7 +89,7 @@ export function ExpensesTable({
               <TableHead>Pembayaran</TableHead>
               <TableHead className="text-right">Jumlah</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="w-10">
+              <TableHead className="w-20">
                 <span className="sr-only">Aksi</span>
               </TableHead>
             </TableRow>
@@ -131,25 +132,28 @@ export function ExpensesTable({
                       <StatusBadge tone={EXPENSE_STATUS[e.status].tone}>{EXPENSE_STATUS[e.status].label}</StatusBadge>
                     </TableCell>
                     <TableCell>
-                      {isVoid ? null : (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="size-8" aria-label={`Aksi ${e.description}`}>
-                              <MoreHorizontal className="size-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => setEditing(e)}>
-                              <Pencil className="size-4" />
-                              Ubah keterangan
-                            </DropdownMenuItem>
-                            <DropdownMenuItem variant="destructive" onSelect={() => setVoiding(e)}>
-                              <Ban className="size-4" />
-                              Batalkan
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      )}
+                      <div className="flex items-center justify-end gap-1">
+                        <AttachmentButton entity="expense" id={e.id} hasAttachment={e.hasAttachment} label={e.description} />
+                        {isVoid ? null : (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="size-8" aria-label={`Aksi ${e.description}`}>
+                                <MoreHorizontal className="size-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onSelect={() => setEditing(e)}>
+                                <Pencil className="size-4" />
+                                Ubah keterangan
+                              </DropdownMenuItem>
+                              <DropdownMenuItem variant="destructive" onSelect={() => setVoiding(e)}>
+                                <Ban className="size-4" />
+                                Batalkan
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 )

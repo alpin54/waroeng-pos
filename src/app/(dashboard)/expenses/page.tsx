@@ -37,6 +37,7 @@ type RawExpense = {
   created_by: string
   voided_by: string | null
   void_reason: string | null
+  attachment_url: string | null
   outlets: { name: string } | { name: string }[] | null
   expense_categories: { name: string } | { name: string }[] | null
 }
@@ -83,7 +84,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     .from("expenses")
     .select(
       `id, expense_date, outlet_id, category_id, description, amount, payment_method, reference_number, notes,
-       status, created_by, voided_by, void_reason, outlets(name), expense_categories(name)`,
+       status, created_by, voided_by, void_reason, attachment_url, outlets(name), expense_categories(name)`,
       { count: "exact" }
     )
     .gte("expense_date", range.from)
@@ -129,6 +130,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     createdBy: nameById.get(e.created_by) ?? "-",
     voidReason: e.void_reason,
     voidedBy: e.voided_by ? (nameById.get(e.voided_by) ?? null) : null,
+    hasAttachment: Boolean(e.attachment_url),
   }))
 
   const summary = summaryRes.data as RawSummary | null

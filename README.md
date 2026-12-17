@@ -56,7 +56,8 @@ checks, so a migration that would fail on real data is caught before it reaches 
 ## Setting up a new Supabase project
 
 1. Create the project, preferably in the Singapore region (closest to Jakarta).
-2. SQL editor: run `docs/ALL_MIGRATIONS_COMBINED.sql` once (all migrations in order).
+2. SQL editor: run `docs/ALL_MIGRATIONS_COMBINED.sql` once (all migrations in order). This also
+   creates the private storage bucket `attachments` for invoices and receipts.
 3. Authentication → Sign In / Providers: turn **off** "Allow new users to sign up".
 4. Authentication → URL Configuration: set the Site URL to the app's address (for example
    `https://pos.example.com`) and add it to the redirect URLs.

@@ -14,6 +14,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Attachments (≤4 MB, images shrunk in the browser) are sent to a server
+  // action; the default limit is 1 MB. Vercel caps request bodies at 4.5 MB.
+  experimental: {
+    serverActions: { bodySizeLimit: "4.5mb" },
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]
   },

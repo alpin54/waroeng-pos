@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server"
 import { one } from "@/lib/utils"
 import { formatCurrency, formatDate, formatNumber, formatQuantity } from "@/lib/utils/format"
 import { PAYMENT_STATUS, type PaymentStatus } from "@/features/purchases/constants"
+import { AttachmentButton } from "@/features/attachments/attachment-button"
 import { PayPurchaseButton } from "@/features/purchases/pay-purchase-dialog"
 
 type Ref<T> = T | T[] | null
@@ -17,6 +18,7 @@ type RawPurchase = {
   is_chicken_purchase: boolean
   total_cost: number | string
   payment_status: PaymentStatus
+  attachment_url: string | null
   purchase_payments: { amount: number | string }[]
   suppliers: Ref<{ name: string }>
   inventory_locations: Ref<{ name: string }>
@@ -49,7 +51,7 @@ export default async function PurchaseHistoryPage() {
   const { data, error } = await supabase
     .from("purchases")
     .select(
-      `id, invoice_number, purchase_date, is_chicken_purchase, total_cost, payment_status,
+      `id, invoice_number, purchase_date, is_chicken_purchase, total_cost, payment_status, attachment_url,
        purchase_payments(amount), suppliers(name), inventory_locations(name),
        purchase_items(id, purchase_quantity, inventory_items(name), units(code)),
        chicken_purchase_details(total_chickens, total_weight_kg, remaining_chickens, status)`
@@ -85,12 +87,15 @@ export default async function PurchaseHistoryPage() {
                 <TableHead>Detail</TableHead>
                 <TableHead className="text-right">Total</TableHead>
                 <TableHead>Pembayaran</TableHead>
+                <TableHead className="w-12">
+                  <span className="sr-only">Lampiran</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
+                  <TableCell colSpan={9} className="h-32 text-center text-muted-foreground">
                     Belum ada riwayat pembelian.
                   </TableCell>
                 </TableRow>
@@ -158,6 +163,14 @@ export default async function PurchaseHistoryPage() {
                             />
                           ) : null}
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        <AttachmentButton
+                          entity="purchase"
+                          id={p.id}
+                          hasAttachment={Boolean(p.attachment_url)}
+                          label={p.invoice_number}
+                        />
                       </TableCell>
                     </TableRow>
                   )

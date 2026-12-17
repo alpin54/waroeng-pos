@@ -33,6 +33,7 @@ export type ExpenseRow = {
   createdBy: string
   voidReason: string | null
   voidedBy: string | null
+  hasAttachment: boolean
 }
 
 export type ExpenseSummary = {
