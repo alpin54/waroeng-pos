@@ -59,8 +59,8 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Chicken purchase, cutting template, processing | ✅ | 0020 binds `created_by`/`processed_by` to `auth.uid()` and checks location access. |
 | Other purchases | ✅ | 0019: server-side unit conversion, header cost allocation, payments recorded. |
 | Purchase history | ✅ | |
-| Unit conversion management UI | ⬜ | Conversions currently come from the seed only. |
-| Supplier payments for unpaid purchases | ⬜ | `purchase_payments` is written at creation only. |
+| Unit conversions | ✅ | 0031: global or item-specific factors (item-specific wins; either direction), `save_unit_conversion` / `delete_unit_conversion` (audited; refused if a recipe line would become unconvertible). Managed on Produk → Satuan. |
+| Supplier payments for unpaid purchases | ✅ | 0027 `record_purchase_payment`; Bayar action in Riwayat Pembelian. |
 
 ### Phase 3 – Inventory
 | Item | Status | Notes |
@@ -71,7 +71,6 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Waste recording | ✅ | 0029: `record_inventory_waste` deducts stock at average cost via a 'waste' movement and links it to the waste row (idempotent, audited; 'Lainnya' needs a note). Opname page tab lists recent waste. |
 | Mutasi Stok | ✅ | Paginated movement ledger filtered by period, location, movement type and item. |
 | Inventory write lockdown & outlet scoping | ✅ | 0029: dropped direct insert/update policies on stock_opnames, stock_opname_items, inventory_wastes and purchase_payments; revoked execute on record_inventory_movement / apply_inventory_movement / next_document_number; balances, movements, batches, opname and waste reads now limited to `auth_can_manage_location` (admin: assigned outlets + central). |
-| Mutasi Stok (movement ledger) page | ⬜ | |
 
 ### Phase 4 – Products & POS
 | Item | Status | Notes |
@@ -80,6 +79,7 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 | Recipes per product/variant | ✅ | 0019 `save_product_recipe`. |
 | POS: grid, cart (Zustand, persisted per outlet), variants, availability, payment, idempotent checkout | ✅ | 0017 hardened `checkout_sale`, `pos_product_availability`. |
 | Thermal receipt 58/80 mm | ✅ | Browser print from the payment dialog. |
+| Service charge, tax, discount authorization | ✅ | 0032: `checkout_sale` computes service = round((subtotal − discounts) × s%) and tax = round((subtotal − discounts + service) × t%) from owner settings (default 0 = off) and ignores client amounts; cashier discounts capped by `pos.cashier_max_discount_percent` (default 100 = no cap). The POS shows the same figures with identical rounding. |
 | Sales history + reprint | ✅ | 0021: `sales_history_summary`, `log_receipt_reprint` (audited, copies marked “CETAK ULANG #n”), `v_staff_names`. Server-side filters (Jakarta date range, outlet, status, payment, invoice search) and pagination. |
 | Cashier shifts (open/close, reconciliation) | ✅ | 0022: `open_cashier_shift`, `close_cashier_shift` (expected cash = opening + cash sales − cash refunds, computed in DB; a difference requires a note; snapshot in `close_summary`), `cashier_shift_summary` (cashiers count blind while open). Direct writes revoked. `checkout_sale` requires an open shift (`app_settings.pos.require_open_shift`, default on). POS shift gate + /sales/shifts. |
 | Hold/resume orders | ✅ | Migration 0024: `hold_pos_order` (idempotent on client id, snapshot validated against active products/variants, prices not stored, per-outlet cap `pos.max_held_orders`), `resume_held_order` (row lock, resumable once, by any user of the outlet), `cancel_held_order` (audited). Direct writes revoked. POS: "Tahan" in the cart, "Ditahan" sheet; resumed orders are repriced from the current catalogue and unavailable items are reported. |
@@ -98,7 +98,7 @@ Legend: ✅ done and tested · 🟡 partial · ⬜ not started
 ### Phase 6 – Production readiness
 | Item | Status |
 | --- | --- |
-| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses, reports, purchase payments, purchasing/inventory reports, stock opname, waste, inventory scoping, users/outlets/settings) | ✅ 128 tests |
+| DB tests (checkout, transfers, purchases, recipes, products, refunds, RLS/HPP confidentiality, role escalation, cashier shifts, refund/void workflow, held orders, expenses, reports, purchase payments, purchasing/inventory reports, stock opname, waste, inventory scoping, users/outlets/settings, unit conversions, checkout charges) | ✅ 138 tests |
 | Concurrency test with real parallel connections | ⬜ (PGlite is single-connection; run against a real Postgres) |
 | UI/e2e tests, README, deployment docs | ⬜ |
 

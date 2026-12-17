@@ -93,8 +93,35 @@ export const usePosCart = create<CartState & CartActions>()(
   )
 )
 
-export function cartTotals(lines: CartLine[], discount: number) {
+/** Owner settings for checkout; the database applies the same rules. */
+export type PosCharges = {
+  servicePercent: number
+  taxPercent: number
+  /** Cashier discount cap as % of the subtotal; null = no cap for this user. */
+  maxDiscountPercent: number | null
+}
+
+export const NO_CHARGES: PosCharges = { servicePercent: 0, taxPercent: 0, maxDiscountPercent: null }
+
+// Same formula as checkout_sale (0032), in integer hundredths of a percent so
+// rounding matches the database exactly.
+const pct = (amount: number, percent: number) => Math.round((amount * Math.round(percent * 100)) / 10000)
+
+export function cartTotals(lines: CartLine[], discount: number, charges: PosCharges = NO_CHARGES) {
   const subtotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0)
   const appliedDiscount = Math.min(discount, subtotal)
-  return { subtotal, discount: appliedDiscount, grandTotal: subtotal - appliedDiscount }
+  const base = subtotal - appliedDiscount
+  const serviceCharge = pct(base, charges.servicePercent)
+  const tax = pct(base + serviceCharge, charges.taxPercent)
+  const maxDiscount =
+    charges.maxDiscountPercent === null ? null : Math.floor((subtotal * Math.round(charges.maxDiscountPercent * 100)) / 10000)
+  return {
+    subtotal,
+    discount: appliedDiscount,
+    serviceCharge,
+    tax,
+    grandTotal: base + serviceCharge + tax,
+    maxDiscount,
+    discountTooHigh: maxDiscount !== null && appliedDiscount > maxDiscount,
+  }
 }

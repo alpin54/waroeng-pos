@@ -59,6 +59,9 @@ export const appSettingsSchema = z.object({
   "business.name": z.string().trim().min(2, "Nama usaha 2–80 karakter").max(80, "Nama usaha 2–80 karakter"),
   "pos.require_open_shift": z.boolean(),
   "pos.max_held_orders": z.number().int("Harus bilangan bulat").min(1, "Minimal 1").max(200, "Maksimal 200"),
+  "pos.service_charge_percent": z.number().min(0, "Service charge 0–20%").max(20, "Service charge 0–20%"),
+  "pos.tax_percent": z.number().min(0, "Pajak 0–15%").max(15, "Pajak 0–15%"),
+  "pos.cashier_max_discount_percent": z.number().min(0, "Batas diskon 0–100%").max(100, "Batas diskon 0–100%"),
 })
 export type AppSettingsInput = z.infer<typeof appSettingsSchema>
 

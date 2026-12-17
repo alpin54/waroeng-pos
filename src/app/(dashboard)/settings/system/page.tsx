@@ -18,6 +18,9 @@ export default async function SystemSettingsPage() {
     "business.name": typeof values.get("business.name") === "string" ? (values.get("business.name") as string) : "Ayam Penyet",
     "pos.require_open_shift": values.get("pos.require_open_shift") !== false,
     "pos.max_held_orders": Number(values.get("pos.max_held_orders") ?? 30),
+    "pos.service_charge_percent": Number(values.get("pos.service_charge_percent") ?? 0),
+    "pos.tax_percent": Number(values.get("pos.tax_percent") ?? 0),
+    "pos.cashier_max_discount_percent": Number(values.get("pos.cashier_max_discount_percent") ?? 100),
   }
 
   return (

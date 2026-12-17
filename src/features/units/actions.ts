@@ -1,9 +1,11 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { z } from "zod"
 
 import { assertRole, getSessionUser } from "@/lib/auth/session"
 import { createClient } from "@/lib/supabase/server"
+import { toUserMessage, type ActionResult } from "@/lib/utils/errors"
 import { unitSchema, type UnitInput } from "@/lib/validations/master-data"
 
 export async function createUnit(input: UnitInput) {
@@ -18,27 +20,45 @@ export async function createUnit(input: UnitInput) {
   const supabase = await createClient()
   const { error } = await supabase.from("units").insert(parsed.data)
 
-  if (error) return { error: error.message }
+  if (error) return { error: toUserMessage(error) }
 
   revalidatePath("/products/units")
   return { success: true }
 }
 
-export async function createUnitConversion(fromUnitId: string, toUnitId: string, factor: number) {
+const conversionSchema = z.object({
+  id: z.string().uuid().nullable(),
+  from_unit_id: z.string().uuid("Pilih satuan asal"),
+  to_unit_id: z.string().uuid("Pilih satuan tujuan"),
+  factor: z.number().positive("Faktor harus lebih dari 0").max(1000000),
+  inventory_item_id: z.string().uuid().nullable(),
+})
+export type UnitConversionInput = z.infer<typeof conversionSchema>
+
+export async function saveUnitConversion(input: UnitConversionInput): Promise<ActionResult> {
   const session = await getSessionUser()
   assertRole(session, ["owner", "admin"])
-
-  if (fromUnitId === toUnitId) {
-    return { error: "Satuan asal dan tujuan tidak boleh sama" }
+  const parsed = conversionSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Data tidak valid" }
+  if (parsed.data.from_unit_id === parsed.data.to_unit_id) {
+    return { ok: false, error: "Satuan asal dan tujuan tidak boleh sama" }
   }
 
   const supabase = await createClient()
-  const { error } = await supabase
-    .from("unit_conversions")
-    .upsert({ from_unit_id: fromUnitId, to_unit_id: toUnitId, factor }, { onConflict: "from_unit_id,to_unit_id" })
-
-  if (error) return { error: error.message }
-
+  const { error } = await supabase.rpc("save_unit_conversion", { p_payload: parsed.data })
+  if (error) return { ok: false, error: toUserMessage(error) }
   revalidatePath("/products/units")
-  return { success: true }
+  return { ok: true, data: undefined }
+}
+
+export async function deleteUnitConversion(id: string): Promise<ActionResult> {
+  const session = await getSessionUser()
+  assertRole(session, ["owner", "admin"])
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, error: "Data tidak valid" }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("delete_unit_conversion", { p_id: id })
+  if (error) return { ok: false, error: toUserMessage(error) }
+  revalidatePath("/products/units")
+  return { ok: true, data: undefined }
 }

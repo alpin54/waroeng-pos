@@ -25,19 +25,43 @@ import { PAYMENT_TYPES, type AppSettingsInput, type PaymentMethodInput } from "@
 import { saveAppSettings, savePaymentMethod } from "./actions"
 
 export function GeneralSettingsForm({ initial }: { initial: AppSettingsInput }) {
+  type NumKey = "pos.max_held_orders" | "pos.service_charge_percent" | "pos.tax_percent" | "pos.cashier_max_discount_percent"
   const [form, setForm] = useState(initial)
-  const [maxHeld, setMaxHeld] = useState(String(initial["pos.max_held_orders"]))
+  const [nums, setNums] = useState<Record<NumKey, string>>({
+    "pos.max_held_orders": String(initial["pos.max_held_orders"]),
+    "pos.service_charge_percent": String(initial["pos.service_charge_percent"]),
+    "pos.tax_percent": String(initial["pos.tax_percent"]),
+    "pos.cashier_max_discount_percent": String(initial["pos.cashier_max_discount_percent"]),
+  })
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const toNum = (v: string) => Number(v.replace(",", ".") || 0)
   const dirty =
     form["business.name"] !== initial["business.name"] ||
     form["pos.require_open_shift"] !== initial["pos.require_open_shift"] ||
-    maxHeld !== String(initial["pos.max_held_orders"])
+    (Object.keys(nums) as NumKey[]).some((k) => toNum(nums[k]) !== initial[k])
+  const numInput = (key: NumKey, id: string, decimals: boolean) => (
+    <Input
+      id={id}
+      inputMode={decimals ? "decimal" : "numeric"}
+      className="w-28"
+      value={nums[key]}
+      onChange={(e) =>
+        setNums((n) => ({ ...n, [key]: e.target.value.replace(decimals ? /[^\d.,]/g : /\D/g, "").slice(0, 6) }))
+      }
+    />
+  )
 
   function submit() {
     setError(null)
     startTransition(async () => {
-      const result = await saveAppSettings({ ...form, "pos.max_held_orders": Number(maxHeld) })
+      const result = await saveAppSettings({
+        ...form,
+        "pos.max_held_orders": toNum(nums["pos.max_held_orders"]),
+        "pos.service_charge_percent": toNum(nums["pos.service_charge_percent"]),
+        "pos.tax_percent": toNum(nums["pos.tax_percent"]),
+        "pos.cashier_max_discount_percent": toNum(nums["pos.cashier_max_discount_percent"]),
+      })
       if (!result.ok) return setError(result.error)
       toast.success(result.data.changed ? "Pengaturan disimpan" : "Tidak ada perubahan")
     })
@@ -81,13 +105,26 @@ export function GeneralSettingsForm({ initial }: { initial: AppSettingsInput }) 
           </label>
           <div className="space-y-1.5">
             <Label htmlFor="max-held">Maksimum pesanan ditahan per outlet</Label>
-            <Input
-              id="max-held"
-              inputMode="numeric"
-              className="w-32"
-              value={maxHeld}
-              onChange={(e) => setMaxHeld(e.target.value.replace(/\D/g, "").slice(0, 3))}
-            />
+            {numInput("pos.max_held_orders", "max-held", false)}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="service-pct">Service charge (%)</Label>
+              {numInput("pos.service_charge_percent", "service-pct", true)}
+              <p className="text-xs text-muted-foreground">Dari subtotal setelah diskon. 0 = tidak dipakai.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tax-pct">Pajak (%)</Label>
+              {numInput("pos.tax_percent", "tax-pct", true)}
+              <p className="text-xs text-muted-foreground">Dari subtotal setelah diskon + service. 0 = tidak dipakai.</p>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="discount-cap">Diskon maksimum oleh kasir (%)</Label>
+            {numInput("pos.cashier_max_discount_percent", "discount-cap", true)}
+            <p className="text-xs text-muted-foreground">
+              Dari total harga pesanan. Diskon di atas batas harus diproses owner atau admin. 100 = tanpa batas.
+            </p>
           </div>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <Button type="submit" disabled={isPending || !dirty}>

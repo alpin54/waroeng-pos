@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
 import { formatCurrency } from "@/lib/utils/format"
-import { cartTotals, lineKey, usePosCart, type OrderType } from "@/stores/pos-cart-store"
+import { cartTotals, lineKey, usePosCart, type OrderType, type PosCharges } from "@/stores/pos-cart-store"
 import { HeldOrdersSheet, HoldOrderDialog } from "./held-orders"
 import { PaymentDialog } from "./payment-dialog"
 import {
@@ -40,6 +40,7 @@ type Props = {
   paymentMethods: PaymentMethodOption[]
   shiftId: string | null
   heldOrders: HeldOrderSummary[]
+  charges: PosCharges
 }
 
 export function PosScreen({
@@ -51,6 +52,7 @@ export function PosScreen({
   paymentMethods,
   shiftId,
   heldOrders,
+  charges,
 }: Props) {
   const router = useRouter()
   const pathname = usePathname()
@@ -96,7 +98,7 @@ export function PosScreen({
     )
   }, [products, category, query])
 
-  const totals = cartTotals(cart.lines, cart.discount)
+  const totals = cartTotals(cart.lines, cart.discount, charges)
   const itemCount = cart.lines.reduce((n, l) => n + l.quantity, 0)
 
   function addProduct(product: PosProduct) {
@@ -110,6 +112,7 @@ export function PosScreen({
   const cartPanel = (
     <CartPanel
       hydrated={hydrated}
+      charges={charges}
       remaining={remaining}
       onPay={() => {
         setCartOpen(false)
@@ -312,6 +315,7 @@ export function PosScreen({
         outletId={outlet.id}
         shiftId={shiftId}
         paymentMethods={paymentMethods}
+        charges={charges}
       />
     </div>
   )
@@ -319,18 +323,20 @@ export function PosScreen({
 
 function CartPanel({
   hydrated,
+  charges,
   remaining,
   onPay,
   onHold,
 }: {
   hydrated: boolean
+  charges: PosCharges
   remaining: (productId: string, variantId: string | null) => number | null
   onPay: () => void
   onHold: () => void
 }) {
   const cart = usePosCart()
   const [notesFor, setNotesFor] = useState<string | null>(null)
-  const totals = cartTotals(cart.lines, cart.discount)
+  const totals = cartTotals(cart.lines, cart.discount, charges)
   const overStock = cart.lines.some((l) => {
     const left = remaining(l.productId, l.variantId)
     return left !== null && left < 0
@@ -492,6 +498,22 @@ function CartPanel({
         </div>
         {cart.discount > totals.subtotal && totals.subtotal > 0 ? (
           <p className="text-xs text-destructive">Diskon dibatasi sebesar subtotal.</p>
+        ) : totals.discountTooHigh ? (
+          <p className="text-xs text-destructive">
+            Diskon kasir maksimal {formatCurrency(totals.maxDiscount)} ({charges.maxDiscountPercent}%). Minta owner atau admin.
+          </p>
+        ) : null}
+        {totals.serviceCharge > 0 ? (
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">Service ({charges.servicePercent}%)</span>
+            <span>{formatCurrency(totals.serviceCharge)}</span>
+          </div>
+        ) : null}
+        {totals.tax > 0 ? (
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">Pajak ({charges.taxPercent}%)</span>
+            <span>{formatCurrency(totals.tax)}</span>
+          </div>
         ) : null}
         <div className="flex justify-between border-t pt-2 text-lg font-bold">
           <span>Total</span>
@@ -500,7 +522,7 @@ function CartPanel({
         <Button
           size="lg"
           className="h-12 w-full text-base"
-          disabled={!hydrated || cart.lines.length === 0 || totals.grandTotal <= 0 || overStock}
+          disabled={!hydrated || cart.lines.length === 0 || totals.grandTotal <= 0 || overStock || totals.discountTooHigh}
           onClick={onPay}
         >
           {overStock ? "Stok tidak mencukupi" : "Bayar"}

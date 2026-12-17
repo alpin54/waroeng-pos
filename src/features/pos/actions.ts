@@ -38,8 +38,6 @@ export async function checkoutSale(input: CheckoutInput): Promise<ActionResult<R
       table_number: data.order_type === "dine_in" ? data.table_number : "",
       order_notes: data.order_notes,
       discount: data.discount,
-      tax: 0,
-      service_charge: 0,
       cash_received: data.payment_type === "cash" ? data.cash_received : null,
       payments: [
         {

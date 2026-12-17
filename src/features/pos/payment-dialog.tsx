@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { formatCurrency } from "@/lib/utils/format"
-import { cartTotals, usePosCart } from "@/stores/pos-cart-store"
+import { cartTotals, usePosCart, type PosCharges } from "@/stores/pos-cart-store"
 import { checkoutSale } from "./actions"
 import { Receipt, usePrintReceipt, type PaperWidth } from "./receipt"
 import type { PaymentMethodOption, ReceiptData } from "./types"
@@ -48,15 +48,17 @@ export function PaymentDialog({
   outletId,
   shiftId,
   paymentMethods,
+  charges,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   outletId: string
   shiftId: string | null
   paymentMethods: PaymentMethodOption[]
+  charges: PosCharges
 }) {
   const cart = usePosCart()
-  const { subtotal, discount, grandTotal } = cartTotals(cart.lines, cart.discount)
+  const { subtotal, discount, serviceCharge, tax, grandTotal, discountTooHigh } = cartTotals(cart.lines, cart.discount, charges)
 
   const [methodCode, setMethodCode] = useState(paymentMethods[0]?.code ?? "cash")
   const [cashInput, setCashInput] = useState("")
@@ -72,7 +74,8 @@ export function PaymentDialog({
   const isCash = method?.type === "cash"
   const cashReceived = cashInput === "" ? 0 : Number(cashInput)
   const change = isCash ? cashReceived - grandTotal : 0
-  const canPay = !!method && cart.lines.length > 0 && grandTotal > 0 && (!isCash || cashReceived >= grandTotal)
+  const canPay =
+    !!method && cart.lines.length > 0 && grandTotal > 0 && !discountTooHigh && (!isCash || cashReceived >= grandTotal)
 
   function reset() {
     setCashInput("")
@@ -180,6 +183,8 @@ export function PaymentDialog({
               <DialogDescription>
                 {cart.lines.reduce((n, l) => n + l.quantity, 0)} item · Subtotal {formatCurrency(subtotal)}
                 {discount > 0 ? ` · Diskon ${formatCurrency(discount)}` : ""}
+                {serviceCharge > 0 ? ` · Service ${formatCurrency(serviceCharge)}` : ""}
+                {tax > 0 ? ` · Pajak ${formatCurrency(tax)}` : ""}
               </DialogDescription>
             </DialogHeader>
 

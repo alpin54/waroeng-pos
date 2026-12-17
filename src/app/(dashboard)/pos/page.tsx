@@ -19,7 +19,7 @@ import type {
   PosOutlet,
   PosProduct,
 } from "@/features/pos/types"
-import type { OrderType } from "@/stores/pos-cart-store"
+import type { OrderType, PosCharges } from "@/stores/pos-cart-store"
 
 const DEFAULT_PAYMENT_METHODS: PaymentMethodOption[] = [
   { code: "cash", name: "Tunai", type: "cash" },
@@ -121,7 +121,10 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
       .eq("cashier_id", session.id)
       .eq("status", "open")
       .maybeSingle(),
-    supabase.from("app_settings").select("value").eq("key", "pos.require_open_shift").maybeSingle(),
+    supabase
+      .from("app_settings")
+      .select("key, value")
+      .in("key", ["pos.require_open_shift", "pos.service_charge_percent", "pos.tax_percent", "pos.cashier_max_discount_percent"]),
     supabase
       .from("held_orders")
       .select("id, label, order_type, table_number, item_count, cashier_id, created_at, cart_snapshot")
@@ -200,7 +203,18 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
         openedAt: shiftRow.opened_at,
       }
     : null
-  const requireShift = settingRes.data?.value !== false
+  const setting = new Map((settingRes.data ?? []).map((r) => [r.key as string, r.value as unknown]))
+  const requireShift = setting.get("pos.require_open_shift") !== false
+  const num = (key: string, fallback: number) => {
+    const v = Number(setting.get(key))
+    return Number.isFinite(v) ? v : fallback
+  }
+  const cap = num("pos.cashier_max_discount_percent", 100)
+  const charges: PosCharges = {
+    servicePercent: num("pos.service_charge_percent", 0),
+    taxPercent: num("pos.tax_percent", 0),
+    maxDiscountPercent: session.profile.role === "cashier" && cap < 100 ? cap : null,
+  }
   const shiftHere = shift?.outletId === outlet.id ? shift : null
   const shiftElsewhere = shift && !shiftHere ? shift : null
 
@@ -254,6 +268,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
           paymentMethods={paymentMethods}
           shiftId={shiftHere?.id ?? null}
           heldOrders={heldOrders}
+          charges={charges}
         />
       )}
     </div>
