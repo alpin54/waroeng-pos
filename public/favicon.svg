@@ -1,0 +1,9 @@
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <rect width="64" height="64" rx="8" fill="#EA580C"/>
+  <g transform="translate(32, 32)">
+    <ellipse cx="0" cy="-8" rx="12" ry="10" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+    <path d="M -12 -8 Q -14 4, -8 16 Q 0 20, 8 16 Q 14 4, 12 -8" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+    <line x1="-8" y1="-14" x2="-6" y2="12" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="8" y1="-14" x2="6" y2="12" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+</svg>

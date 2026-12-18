@@ -1,0 +1,124 @@
+{
+  "name": "Waroeng POS - Restaurant Management System",
+  "short_name": "Waroeng POS",
+  "description": "Production-ready multi-outlet restaurant POS & inventory management system",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFFFFF",
+  "theme_color": "#EA580C",
+  "icons": [
+    {
+      "src": "/favicon-32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon-64.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ],
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/narrow.png",
+      "sizes": "540x720",
+      "type": "image/png",
+      "form_factor": "narrow"
+    },
+    {
+      "src": "/screenshots/wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "POS Kasir",
+      "short_name": "POS",
+      "description": "Akses langsung ke halaman kasir POS",
+      "url": "/pos",
+      "icons": [
+        {
+          "src": "/icons/pos.svg",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "Pembelian",
+      "short_name": "Beli",
+      "description": "Kelola pembelian dan inventory",
+      "url": "/inventory/purchases",
+      "icons": [
+        {
+          "src": "/icons/shopping.svg",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "Laporan",
+      "short_name": "Lapor",
+      "description": "Lihat laporan penjualan dan keuangan",
+      "url": "/reports",
+      "icons": [
+        {
+          "src": "/icons/report.svg",
+          "sizes": "96x96"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "media",
+          "accept": [
+            "image/*",
+            "application/pdf"
+          ]
+        }
+      ]
+    }
+  }
+}
