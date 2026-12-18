@@ -10,7 +10,7 @@ import { checkoutSchema, type CheckoutInput } from "@/lib/validations/pos"
 import type { OrderType } from "@/stores/pos-cart-store"
 import { PAYMENT_TYPE_LABELS, type ReceiptData } from "./types"
 
-const RESTAURANT_NAME = process.env.NEXT_PUBLIC_RESTAURANT_NAME ?? "Ayam Penyet"
+const RESTAURANT_NAME = process.env.NEXT_PUBLIC_RESTAURANT_NAME ?? "Waroeng"
 
 export async function checkoutSale(input: CheckoutInput): Promise<ActionResult<ReceiptData>> {
   const session = await getSessionUser()

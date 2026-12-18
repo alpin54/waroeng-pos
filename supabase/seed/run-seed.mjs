@@ -1,4 +1,4 @@
-// Demo data seed for Ayam Penyet POS.
+// Demo data seed for Waroeng POS.
 //
 // Run with: node --env-file=.env.local supabase/seed/run-seed.mjs
 //

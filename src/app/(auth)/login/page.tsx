@@ -7,7 +7,7 @@ export default function LoginPage() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle className="text-xl">Masuk ke Ayam Penyet POS</CardTitle>
+        <CardTitle className="text-xl">Masuk ke Waroeng POS</CardTitle>
         <CardDescription>Masukkan email dan kata sandi akun Anda.</CardDescription>
       </CardHeader>
       <CardContent>

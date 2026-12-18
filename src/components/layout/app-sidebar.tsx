@@ -37,7 +37,7 @@ export function AppSidebar({ role }: { role: AppRole }) {
                   <ChefHat className="size-4" />
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-semibold">Ayam Penyet POS</span>
+                  <span className="font-semibold">Waroeng POS</span>
                   <span className="text-xs text-muted-foreground">Multi-Outlet</span>
                 </div>
               </Link>

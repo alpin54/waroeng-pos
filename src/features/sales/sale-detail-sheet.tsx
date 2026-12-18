@@ -17,7 +17,7 @@ import { REFUND_KIND_LABEL, REFUND_STATUS, SALE_STATUS } from "./constants"
 import { RefundDecision } from "./refund-decision"
 import { RefundRequestDialog } from "./refund-request-dialog"
 
-const PAPER_KEY = "ayam-penyet-receipt-width"
+const PAPER_KEY = "waroeng-pos-receipt-width"
 
 type State = { saleId: string; detail: SaleDetail | null; error: string | null }
 

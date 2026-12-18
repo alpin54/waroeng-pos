@@ -12,6 +12,6 @@ export const useOutletStore = create<OutletStore>()(
       selectedOutletId: null,
       setSelectedOutletId: (id) => set({ selectedOutletId: id }),
     }),
-    { name: "ayam-penyet-selected-outlet" }
+    { name: "waroeng-pos-selected-outlet" }
   )
 )

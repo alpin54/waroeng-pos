@@ -89,7 +89,7 @@ export const usePosCart = create<CartState & CartActions>()(
       load: (order) => set({ ...EMPTY, ...order, checkoutKey: newKey() }),
     }),
     // Rehydrated manually after mount (see PosScreen) to avoid SSR hydration mismatches.
-    { name: "ayam-penyet-pos-cart", skipHydration: true }
+    { name: "waroeng-pos-pos-cart", skipHydration: true }
   )
 )
 

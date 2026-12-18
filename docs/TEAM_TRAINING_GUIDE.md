@@ -1,4 +1,4 @@
-# Team Training Guide - Ayam Penyet POS
+# Team Training Guide - Waroeng POS
 
 **Duration:** Admin 2h + Cashier 1h  
 **Prerequisites:** Basic computer skills  

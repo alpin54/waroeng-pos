@@ -1,6 +1,6 @@
-# Ayam Penyet POS & Inventory
+# Waroeng POS & Inventory
 
-Multi-outlet POS, inventory, purchasing and reporting for an Indonesian Ayam Penyet restaurant.
+Multi-outlet POS, inventory, purchasing and reporting for an Indonesian Waroeng restaurant.
 Next.js (App Router) + Supabase (Postgres, Auth, RLS). The UI is in Bahasa Indonesia (IDR,
 `id-ID`, Asia/Jakarta).
 

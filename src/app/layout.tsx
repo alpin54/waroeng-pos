@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Ayam Penyet POS",
-  description: "Sistem POS, Inventory, dan Laporan Keuangan multi-outlet Ayam Penyet",
+  title: "Waroeng POS",
+  description: "Sistem POS, Inventory, dan Laporan Keuangan multi-outlet Waroeng",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

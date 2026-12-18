@@ -1,4 +1,4 @@
-# Production Deployment Guide - Ayam Penyet POS
+# Production Deployment Guide - Waroeng POS
 
 **Last Updated:** 2026-12-18  
 **Status:** Ready for Production  
@@ -38,7 +38,7 @@ NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
 
 # App Config
-NEXT_PUBLIC_APP_NAME=Ayam Penyet
+NEXT_PUBLIC_APP_NAME=Waroeng
 NEXT_PUBLIC_APP_VERSION=1.0.0
 NODE_ENV=production
 ```
@@ -57,7 +57,7 @@ NODE_ENV=production
 
 1. Go to https://vercel.com
 2. Click **Add New → Project**
-3. Select your GitHub repository (ayam-penyet)
+3. Select your GitHub repository (waroeng-pos)
 4. Vercel auto-detects Next.js
 
 ### 2.2 Configure Environment Variables in Vercel
@@ -74,7 +74,7 @@ NODE_ENV=production
 
 1. Click **Deploy**
 2. Wait for build to complete (~2–3 min)
-3. Vercel provides a production URL: `https://ayam-penyet.vercel.app` (or your domain)
+3. Vercel provides a production URL: `https://waroeng-pos.vercel.app` (or your domain)
 
 ### 2.4 Configure Custom Domain (Optional)
 
@@ -348,7 +348,7 @@ If issues occur:
 
 ## 🎉 You're Live!
 
-Congratulations! Ayam Penyet POS is now in production.
+Congratulations! Waroeng POS is now in production.
 
 **Key Contacts:**
 - Supabase Support: https://supabase.com/support

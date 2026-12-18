@@ -15,7 +15,7 @@ export default async function SystemSettingsPage() {
   ])
   const values = new Map((settingsRes.data ?? []).map((s) => [s.key as string, s.value as unknown]))
   const initial = {
-    "business.name": typeof values.get("business.name") === "string" ? (values.get("business.name") as string) : "Ayam Penyet",
+    "business.name": typeof values.get("business.name") === "string" ? (values.get("business.name") as string) : "Waroeng",
     "pos.require_open_shift": values.get("pos.require_open_shift") !== false,
     "pos.max_held_orders": Number(values.get("pos.max_held_orders") ?? 30),
     "pos.service_charge_percent": Number(values.get("pos.service_charge_percent") ?? 0),

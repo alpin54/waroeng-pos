@@ -30,7 +30,7 @@ const METHOD_ICONS: Record<PaymentMethodOption["type"], typeof Wallet> = {
   other: Wallet,
 }
 
-const PAPER_KEY = "ayam-penyet-receipt-width"
+const PAPER_KEY = "waroeng-pos-receipt-width"
 
 /** "Uang pas" plus the next round banknote amounts above the total. */
 function quickCashAmounts(total: number) {

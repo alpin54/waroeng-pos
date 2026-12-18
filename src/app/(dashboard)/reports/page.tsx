@@ -443,7 +443,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         actions={
           <ExportActions
             filename={`laporan-${tab}${tab === "persediaan" ? `-${params.inv ?? "nilai"}` : ""}-${range.from}_${range.to}`}
-            title={`Laporan ${TABS.find((t) => t.key === tab)?.label} - Ayam Penyet`}
+            title={`Laporan ${TABS.find((t) => t.key === tab)?.label} - Waroeng`}
             subtitle={subtitle}
             tables={tables}
           />
