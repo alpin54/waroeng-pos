@@ -24,6 +24,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { PriceInput } from "@/components/shared/price-input"
 import {
   Select,
   SelectContent,
@@ -261,12 +262,7 @@ export function ChickenPurchaseFormDialog({
                   <FormItem>
                     <FormLabel>Harga</FormLabel>
                     <FormControl>
-                      <Input
-                        type="number"
-                        step="any"
-                        value={field.value}
-                        onChange={(e) => field.onChange(Number(e.target.value))}
-                      />
+                      <PriceInput value={field.value} onChange={field.onChange} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -281,12 +277,7 @@ export function ChickenPurchaseFormDialog({
                   <FormItem>
                     <FormLabel>Biaya Tambahan</FormLabel>
                     <FormControl>
-                      <Input
-                        type="number"
-                        step="any"
-                        value={field.value}
-                        onChange={(e) => field.onChange(Number(e.target.value))}
-                      />
+                      <PriceInput value={field.value} onChange={field.onChange} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -299,12 +290,7 @@ export function ChickenPurchaseFormDialog({
                   <FormItem>
                     <FormLabel>Diskon</FormLabel>
                     <FormControl>
-                      <Input
-                        type="number"
-                        step="any"
-                        value={field.value}
-                        onChange={(e) => field.onChange(Number(e.target.value))}
-                      />
+                      <PriceInput value={field.value} onChange={field.onChange} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

@@ -6,6 +6,7 @@ import { useState, useTransition } from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
+import { PriceInput } from "@/components/shared/price-input"
 import { SearchableSelect } from "@/components/shared/searchable-select"
 import { Button } from "@/components/ui/button"
 import {
@@ -326,7 +327,7 @@ export function OtherPurchaseFormDialog({ data }: { data: PurchaseFormData }) {
                         render={({ field }) => (
                           <FormItem>
                             <FormControl>
-                              <NumberField value={field.value} onChange={field.onChange} label="Harga per satuan" />
+                              <PriceInput value={field.value} onChange={field.onChange} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -338,7 +339,7 @@ export function OtherPurchaseFormDialog({ data }: { data: PurchaseFormData }) {
                         render={({ field }) => (
                           <FormItem>
                             <FormControl>
-                              <NumberField value={field.value} onChange={field.onChange} label="Diskon item" />
+                              <PriceInput value={field.value} onChange={field.onChange} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -404,7 +405,7 @@ export function OtherPurchaseFormDialog({ data }: { data: PurchaseFormData }) {
                           </button>
                         </div>
                         <FormControl>
-                          <NumberField value={field.value} onChange={field.onChange} label="Jumlah dibayar" />
+                          <PriceInput value={field.value} onChange={field.onChange} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -450,7 +451,7 @@ export function OtherPurchaseFormDialog({ data }: { data: PurchaseFormData }) {
                     <FormItem className="flex items-center justify-between gap-4 space-y-0">
                       <FormLabel className="font-normal text-muted-foreground">Diskon faktur</FormLabel>
                       <FormControl>
-                        <NumberField value={field.value} onChange={field.onChange} label="Diskon faktur" className="h-8 w-36 text-right" />
+                        <PriceInput value={field.value} onChange={field.onChange} className="h-8 w-36" />
                       </FormControl>
                     </FormItem>
                   )}

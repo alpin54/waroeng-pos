@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { PriceInput } from "@/components/shared/price-input"
 import { formatCurrency } from "@/lib/utils/format"
 import { productSchema, type ProductInput } from "@/lib/validations/product"
 import { saveProduct } from "./actions"
@@ -30,10 +31,6 @@ import { saveProduct } from "./actions"
 export type ProductFormOptions = {
   categories: { id: string; name: string }[]
   outlets: { id: string; name: string }[]
-}
-
-function moneyValue(value: number | null) {
-  return value === null || Number.isNaN(value) ? "" : value
 }
 
 export function ProductFormDialog({
@@ -172,14 +169,7 @@ export function ProductFormDialog({
                   <FormItem>
                     <FormLabel>Harga Jual</FormLabel>
                     <FormControl>
-                      <Input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        step={500}
-                        value={moneyValue(field.value)}
-                        onChange={(e) => field.onChange(e.target.value === "" ? Number.NaN : e.target.valueAsNumber)}
-                      />
+                      <PriceInput value={field.value} onChange={field.onChange} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -283,15 +273,11 @@ export function ProductFormDialog({
                         render={({ field }) => (
                           <FormItem>
                             <FormControl>
-                              <Input
-                                type="number"
-                                inputMode="numeric"
-                                min={0}
+                              <PriceInput
+                                value={field.value}
+                                onChange={(v) => field.onChange(v === 0 ? null : v)}
                                 placeholder={`Dasar ${formatCurrency(basePrice)}`}
                                 aria-label={`Harga khusus ${outlet.name}`}
-                                className="text-right"
-                                value={moneyValue(field.value)}
-                                onChange={(e) => field.onChange(e.target.value === "" ? null : e.target.valueAsNumber)}
                               />
                             </FormControl>
                             <FormMessage />
@@ -348,14 +334,10 @@ export function ProductFormDialog({
                           render={({ field }) => (
                             <FormItem>
                               <FormControl>
-                                <Input
-                                  type="number"
-                                  inputMode="numeric"
-                                  step={500}
+                                <PriceInput
+                                  value={field.value}
+                                  onChange={field.onChange}
                                   aria-label="Selisih harga"
-                                  className="text-right"
-                                  value={moneyValue(field.value)}
-                                  onChange={(e) => field.onChange(e.target.value === "" ? 0 : e.target.valueAsNumber)}
                                 />
                               </FormControl>
                               <p className="text-right text-xs text-muted-foreground">
